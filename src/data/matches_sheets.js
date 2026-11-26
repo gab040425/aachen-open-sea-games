@@ -53,15 +53,7 @@ function buildMatches([teamRows, playerRows, matchRows]) {
         }));
 }
 
-export async function getMatches({ signal } = {}) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-    if (import.meta.env?.DEV && import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
-        const { default: mockMatches } = await import('./matches.mock.js');
-        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-        return mockMatches;
-    }
-
+export async function fetchSheetMatches({ signal } = {}) {
     const params = new URLSearchParams({ key: API_KEY, valueRenderOption: 'UNFORMATTED_VALUE' });
     RANGES.forEach((r) => params.append('ranges', r));
 

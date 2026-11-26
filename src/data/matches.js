@@ -55,15 +55,16 @@ export const matchTime = (scheduledAt) => new Intl.DateTimeFormat('en-GB', { tim
 // forward signal to fetch. See docs/MATCHES_FRONTEND_HANDOFF.md for the contract.
 // Mock fixtures are opt-in during development and excluded from production use.
 
+import { fetchSheetMatches } from './matches_sheets.js';
+
 export async function getMatches({ signal } = {}) {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  // DEV is replaced by Vite at build time. Even a production environment with
-  // VITE_USE_MOCK_MATCHES=true cannot activate this branch. The optional env access
-  // also keeps pure Node helper tests working outside Vite.
+
   if (import.meta.env?.DEV && import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
     const { default: mockMatches } = await import('./matches.mock.js');
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return mockMatches;
   }
-  return [];
+
+  return fetchSheetMatches({ signal });
 }
