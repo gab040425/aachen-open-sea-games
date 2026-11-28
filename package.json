@@ -7,6 +7,9 @@
     "images": "node scripts/optimize-images.mjs",
     "predev": "npm run images --silent",
     "dev": "vite",
+    "predev:full": "npm run images --silent",
+    "dev:full": "node --use-system-ca --env-file=.env.local scripts/dev-matches.mjs",
+    "validate:matches": "node --use-system-ca --env-file-if-exists=.env.local scripts/validate-matches.mjs",
     "prebuild": "npm run images --silent",
     "build": "vite build && node scripts/prerender.mjs",
     "preview": "vite preview"
@@ -15,6 +18,7 @@
     "@fontsource/alfa-slab-one": "5.1.0",
     "@fontsource/inter": "5.1.0",
     "@fontsource/lora": "5.1.0",
+    "google-auth-library": "^11.3.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"

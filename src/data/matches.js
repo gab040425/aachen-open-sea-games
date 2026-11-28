@@ -1,10 +1,6 @@
-﻿export const MATCH_SPORTS = [
-  { id: 'volleyball', name: 'Volleyball' },
-  { id: 'basketball', name: 'Basketball' },
-  { id: 'futsal', name: 'Futsal' },
-  { id: 'badminton', name: 'Badminton' },
-  { id: 'chess', name: 'Chess' },
-];
+import { isMatchTimestamp, MATCH_SPORTS, validateMatches } from './matches-contract.js';
+
+export { MATCH_SPORTS };
 // Store the stable sport ID rather than a display label that may change.
 export const SPORT_STORAGE_KEY = 'acop.matches.sport';
 // Stored values may be missing or outdated; always fall back to a supported sport.
@@ -50,23 +46,30 @@ export function scrollTarget(matches) {
 // The provider supplies valid offset timestamps; every sport displays Berlin time.
 export const matchTime = (scheduledAt) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(scheduledAt));
 
-// Future API integration point. Return normalized Match[]; see docs/MATCHES_FRONTEND_HANDOFF.md.
-// TODO: Connect the future Vercel API here; validate/normalize its response and
-// forward signal to fetch. See docs/MATCHES_FRONTEND_HANDOFF.md for the contract.
 // Mock fixtures are opt-in during development and excluded from production use.
+export async function getMatchesSnapshot({ signal } = {}) {
+  signal?.throwIfAborted();
 
-export async function getMatches({ signal } = {}) {
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-  // The temporary Sheets credentials are only used by the local dev server.
-  if (!import.meta.env?.DEV) return [];
-
-  if (import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
+  if (import.meta.env?.DEV && import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
     const { default: mockMatches } = await import('./matches.mock.js');
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    return mockMatches;
+    signal?.throwIfAborted();
+    return { matches: mockMatches, mock: true };
   }
 
-  const { fetchSheetMatches } = await import('./matches_sheets.js');
-  return fetchSheetMatches({ signal, sports: MATCH_SPORTS });
+  const response = await fetch('/api/matches', { signal });
+  if (!response.ok) throw new Error(`Matches request failed: ${response.status}`);
+  const body = await response.json();
+  signal?.throwIfAborted();
+  const updatedAt = response.headers.get('X-Matches-Data-Updated-At');
+  const cache = response.headers.get('X-Matches-Cache');
+  return {
+    matches: validateMatches(body),
+    updatedAt: isMatchTimestamp(updatedAt) ? Date.parse(updatedAt) : null,
+    cache: ['HIT', 'MISS', 'REFRESH', 'STALE'].includes(cache) ? cache : null,
+    serverStale: response.headers.get('X-Matches-Stale')?.trim().toLowerCase() === 'true' || cache === 'STALE',
+  };
+}
+
+export async function getMatches(options) {
+  return (await getMatchesSnapshot(options)).matches;
 }

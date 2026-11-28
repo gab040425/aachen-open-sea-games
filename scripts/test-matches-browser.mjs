@@ -6,14 +6,12 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'vite';
 
-// Both modes use the real provider. Normal checks simulate the Sheets HTTP response.
+// Both modes use the real provider. Normal checks simulate the same-origin API response.
 const useMockMode = process.argv.includes('--mock');
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0 },
   define: {
     'import.meta.env.VITE_USE_MOCK_MATCHES': JSON.stringify(useMockMode ? 'true' : 'false'),
-    'import.meta.env.VITE_SHEET_ID': JSON.stringify('fixture-sheet'),
-    'import.meta.env.VITE_SHEETS_API_KEY': JSON.stringify('fixture-key'),
   },
 });
 await server.listen();
@@ -118,15 +116,26 @@ try {
   } else {
   await command('Page.addScriptToEvaluateOnNewDocument', { source: `
     const nativeFetch = window.fetch;
+    const originalNow = Date.now;
+    let clockOffset = 0;
+    Date.now = () => originalNow() + clockOffset;
+    window.__advanceFeed = (ms) => {
+      clockOffset += ms;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    window.__feedRequests = 0;
     window.fetch = async (input, options) => {
-      if (!String(input).startsWith('https://sheets.googleapis.com/')) return nativeFetch(input, options);
+      if (input !== '/api/matches') return nativeFetch(input, options);
+      window.__feedRequests++;
       await new Promise(resolve => setTimeout(resolve, 150));
       options.signal.throwIfAborted();
       if (window.__ACOP_TEST_ERROR__) return new Response(null, { status: 503 });
-      const ranges = new URL(input).searchParams.getAll('ranges');
-      return Response.json({ valueRanges: ranges.map((range, i) => ({
-        range, values: window.__ACOP_TEST_ROWS__?.[i] ?? [],
-      })) });
+      if (!window.__FEED_STALE) window.__FEED_TIMESTAMP = new Date(Date.now()).toISOString();
+      return Response.json(window.__ACOP_TEST_MATCHES__ ?? [], { headers: {
+        'X-Matches-Data-Updated-At': window.__FEED_TIMESTAMP,
+        'X-Matches-Cache': window.__FEED_STALE ? 'STALE' : 'REFRESH',
+        'X-Matches-Stale': String(Boolean(window.__FEED_STALE)),
+      } });
     };
   ` });
   await navigate();
@@ -151,6 +160,7 @@ try {
     await navigate();
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector button[aria-pressed=true]").textContent'), 'Volleyball');
   });
+
   await check('Navbar and page fit desktop, tablet, and mobile widths', async () => {
     for (const width of [1600, 1481, 1280, 1181, 1180, 860, 768, 390, 320]) {
       await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -163,16 +173,10 @@ try {
     await evaluate('document.querySelector(".nav-toggle").click()');
   });
   await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule'); });
-  const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
-  const rows = [
-    [[fixture[0].teamA.id, fixture[0].teamA.name, fixture[0].teamA.logo], [fixture[0].teamB.id, fixture[0].teamB.name]],
-    fixture[0].teamA.players.map(({ id, name, isCaptain }) => ['a', id, name, isCaptain ?? false]),
-    fixture.map(({ matchId, sport, day, scheduledAt, stage, court, scoreA, scoreB, status }) =>
-      [matchId, sport, 'a', 'b', day, scheduledAt, stage, court, scoreA, scoreB, status]),
-  ];
-  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_ROWS__=${JSON.stringify(rows)};localStorage.setItem('acop.matches.sport','volleyball');
+  const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First', isCaptain: false }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
+  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify(fixture)};localStorage.setItem('acop.matches.sport','volleyball');
     const update = sessionStorage.getItem('acop.fixtureUpdate');
-    if (update) window.__ACOP_TEST_ROWS__[2][5].splice(8, 3, 9, 1, 'FINISHED');
+    if (update) Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 9, status: 'FINISHED' });
   ` });
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -244,7 +248,54 @@ try {
     await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
     assert.match(await evaluate('document.querySelector(".matches-day-selector button[aria-pressed=true]").textContent'), /Day 1/);
   });
-  await check('Direct Battle Page reload shows changed Sheets fixture score and status', async () => {
+  await check('Background updates keep cards, focus, filters and scroll, then share the feed with the Battle Page', async () => {
+    await delay(200);
+    assert.equal(await evaluate('window.__feedRequests'), 1);
+    await evaluate(`window.__keptCard = document.querySelector('[data-match-id=TEST05] a');
+      window.__keptCard.focus({ preventScroll: true });
+      window.__feedScroll = scrollY;
+      window.__feedScrollCalls = window.__scrolls.length;
+      window.__ACOP_TEST_ERROR__ = true;
+      window.__advanceFeed(60001)`);
+    await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
+    assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
+
+    await evaluate(`window.__ACOP_TEST_ERROR__ = false;
+      Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109, status: 'FINISHED' });
+      window.__advanceFeed(60001)`);
+    await waitFor('window.__keptCard.querySelector(".matches-status--finished")');
+    assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard && document.activeElement === window.__keptCard'), true);
+    assert.equal(await evaluate('scrollY === window.__feedScroll && window.__scrolls.length === window.__feedScrollCalls'), true);
+    assert.equal(await evaluate('window.__keptCard.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 109 to 1');
+    assert.match(await evaluate('document.querySelector(".matches-day-selector [aria-pressed=true]").textContent'), /Day 1/);
+    assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Volleyball');
+    assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
+    assert.equal(await evaluate('window.__feedRequests'), 3);
+
+    await evaluate('window.__keptCard.click()');
+    await waitFor('document.querySelector(".battle-page__scoreboard")');
+    assert.equal(await evaluate('window.__feedRequests'), 3);
+    await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21;
+      window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
+      window.__advanceFeed(60001)`);
+    await waitFor('document.querySelector(".battle-page__scoreboard .matches-score")?.getAttribute("aria-label") === "Score: 109 to 21"');
+    assert.equal(await evaluate('location.pathname'), '/matches/TEST05');
+    assert.equal(await evaluate('document.querySelector(".battle-page__captain")'), null);
+    await evaluate('window.__keptSync = document.querySelector(".matches-sync time").dateTime; window.__FEED_STALE = true; window.__advanceFeed(60001)');
+    await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
+    assert.equal(await evaluate('document.querySelector(".matches-sync time").dateTime'), await evaluate('window.__keptSync'));
+    assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard .matches-score").getAttribute("aria-label")'), 'Score: 109 to 21');
+    await evaluate('window.__FEED_STALE = false; window.__ACOP_TEST_MATCHES__.splice(5, 1); window.__advanceFeed(60001)');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
+    assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
+    assert.equal(await evaluate('document.querySelector(".battle-page__back").getAttribute("href")'), '/matches');
+    await evaluate('window.__ACOP_TEST_ERROR__ = true; window.__advanceFeed(900000)');
+    await waitFor('document.querySelector(".matches-state[role=alert]")?.textContent.includes("Match data expired")');
+    assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard")'), null);
+    await evaluate('window.__ACOP_TEST_ERROR__ = false; window.__advanceFeed(60001)');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
+  });
+  await check('Direct Battle Page reload shows changed API fixture score and status', async () => {
     await command('Page.navigate', { url: `${origin}matches/TEST05` });
     await waitFor('document.querySelector(".battle-page__scoreboard")');
     await evaluate('sessionStorage.setItem("acop.fixtureUpdate", "true")');
@@ -258,7 +309,7 @@ try {
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Loading")');
     await waitFor('document.querySelector(".matches-state[role=alert]")');
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Unable to load the schedule/);
-    await evaluate('window.__ACOP_TEST_ERROR__ = false; document.querySelector(".matches-retry").click()');
+    await evaluate('window.__ACOP_TEST_ERROR__ = false; document.querySelector(".matches-retry").click(); window.__advanceFeed(10001)');
     await waitFor('document.querySelectorAll(".matches-day-selector button").length === 2');
     await evaluate('document.querySelectorAll(".matches-day-selector button")[0].click()');
     await waitFor('document.querySelectorAll(".matches-match-card").length === 10');

@@ -2,6 +2,7 @@
 import { useLocation } from 'react-router-dom';
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
+import MatchesSync from '../../components/Matches/MatchesSync';
 import useScheduleLayout from '../../components/Matches/useScheduleLayout';
 import { MatchCard, MatchesState } from '../../components/Matches/MatchComponents';
 import { MATCH_SPORTS, SPORT_STORAGE_KEY, defaultMatchDay, filterMatches, scrollTarget, validSport } from '../../data/matches';
@@ -34,7 +35,8 @@ export default function MatchesPage() {
   const [day, setDay] = useState(state?.selection?.day === 2 ? 2 : 1);
   const [ready, setReady] = useState(false);
   const [view, setView] = useState('list');
-  const { matches, loading, error, retry } = useMatches();
+  const feed = useMatches();
+  const { matches, loading, error, expired, retry } = feed;
   useEffect(() => {
     // Initialize browser defaults after hydration. Battle Page return selection wins;
     // manual day changes are not continuously overridden by the current date.
@@ -54,9 +56,12 @@ export default function MatchesPage() {
   useEffect(() => {
     const key = sport + '-' + day;
     if (scrollState.current.key !== key) scrollState.current = { key, done: false };
-    if (!ready || loading || view !== 'list' || scrollState.current.done) return;
+    if (!ready || loading || error || expired || view !== 'list' || scrollState.current.done) return;
     const target = scrollTarget(filtered);
-    if (!target) return;
+    if (!target) {
+      scrollState.current.done = true;
+      return;
+    }
     let cancelled = false;
     let frame = 0;
     // Wait for fonts and committed layout, after the shared route-to-top effect.
@@ -73,7 +78,7 @@ export default function MatchesPage() {
       });
     });
     return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [filtered, sport, day, view, ready, loading, scrollToMatch]);
+  }, [filtered, sport, day, view, ready, loading, error, expired, scrollToMatch]);
   function handleViewKeyDown(event, index) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 
@@ -95,9 +100,9 @@ export default function MatchesPage() {
 
     if (loading || !ready) return <MatchesState title="Loading match schedule…" />;
 
-    if (error) {
+    if (error || expired) {
       return (
-        <MatchesState title="Unable to load the schedule" error>
+        <MatchesState title={expired ? 'Schedule data expired' : 'Unable to load the schedule'} error>
           <p>Please try again in a moment.</p>
           <button type="button" className="matches-retry" onClick={retry}>Try again</button>
         </MatchesState>
@@ -121,6 +126,7 @@ export default function MatchesPage() {
         <h1>Matches &amp; Results</h1>
         <p>Follow every match, every score, every victory.</p>
       </header>
+      <MatchesSync feed={feed} />
       <div ref={startRef} aria-hidden="true" />
       <div className="matches-controls" ref={controlsRef} role="region" aria-label="Schedule controls">
         <div className="matches-page__sport-label" id="matches-sport-label">Select sport</div>

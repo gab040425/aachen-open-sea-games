@@ -1,6 +1,7 @@
 ﻿import { Link, useLocation, useParams } from 'react-router-dom';
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
+import MatchesSync from '../../components/Matches/MatchesSync';
 import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, TeamLineup } from '../../components/Matches/MatchComponents';
 import { MATCH_SPORTS, findMatch, matchTime } from '../../data/matches';
 import './Matches.css';
@@ -29,7 +30,8 @@ export function MatchScoreboard({ match }) {
 export default function BattlePage() {
   const { matchId } = useParams();
   const { state } = useLocation();
-  const { matches, loading, error, retry } = useMatches();
+  const feed = useMatches();
+  const { matches, loading, error, expired, retry } = feed;
   // Direct URLs use the same provider rather than relying on a prior card visit.
   const match = findMatch(matches, matchId);
   // Prefer original filters; direct entry falls back to the loaded match's filters.
@@ -39,9 +41,9 @@ export default function BattlePage() {
   function renderMatch() {
     if (loading) return <MatchesState title="Loading match…" />;
 
-    if (error) {
+    if (error || expired) {
       return (
-        <MatchesState title="Unable to load this match" error>
+        <MatchesState title={expired ? 'Match data expired' : 'Unable to load this match'} error>
           <button type="button" className="matches-retry" onClick={retry}>Try again</button>
         </MatchesState>
       );
@@ -79,6 +81,7 @@ export default function BattlePage() {
       <Link to="/matches" state={selection ? { selection } : null} className="battle-page__back">
         <Icon name="chevron-left" />All Matches
       </Link>
+      <MatchesSync feed={feed} />
       {renderMatch()}
     </div>
   );

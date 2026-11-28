@@ -3,3 +3,7 @@ dist
 .DS_Store
 .vercel
 .env*
+!.env.example
+*service-account*.json
+*service_account*.json
+aachenopenmatchesapi-*.json

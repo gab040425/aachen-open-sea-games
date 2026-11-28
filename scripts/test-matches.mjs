@@ -38,8 +38,30 @@ const aborted = new AbortController();
 aborted.abort();
 await assert.rejects(getMatches({ signal: aborted.signal }), { name: 'AbortError' });
 console.log('PASS provider rejects an already-aborted request'); checks++;
-assert.deepEqual(await getMatches(), []);
-console.log('PASS production provider is empty'); checks++;
+const originalFetch = globalThis.fetch;
+try {
+  const { signal } = new AbortController();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/matches');
+    assert.equal(options.signal, signal);
+    return Response.json([]);
+  };
+  assert.deepEqual(await getMatches({ signal }), []);
+  globalThis.fetch = async () => Response.json([{ matchId: 'incomplete' }]);
+  await assert.rejects(getMatches(), /Invalid matches response/);
+  globalThis.fetch = async () => new Response(null, { status: 502 });
+  await assert.rejects(getMatches(), /Matches request failed: 502/);
+  const pending = new AbortController();
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(options.signal, pending.signal);
+    pending.abort();
+    return Response.json([]);
+  };
+  await assert.rejects(getMatches({ signal: pending.signal }), { name: 'AbortError' });
+} finally {
+  globalThis.fetch = originalFetch;
+}
+console.log('PASS production provider uses the same-origin API and handles failures and cancellation'); checks++;
 check('Development mock fixtures cover all sports, days, statuses, lineups, logos, and unique IDs', () => {
   assert.equal(new Set(mockMatches.map(({ matchId }) => matchId)).size, mockMatches.length);
   for (const sport of ['volleyball', 'basketball', 'futsal', 'badminton', 'chess']) {
