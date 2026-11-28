@@ -55,16 +55,18 @@ export const matchTime = (scheduledAt) => new Intl.DateTimeFormat('en-GB', { tim
 // forward signal to fetch. See docs/MATCHES_FRONTEND_HANDOFF.md for the contract.
 // Mock fixtures are opt-in during development and excluded from production use.
 
-import { fetchSheetMatches } from './matches_sheets.js';
-
 export async function getMatches({ signal } = {}) {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-  if (import.meta.env?.DEV && import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
+  // The temporary Sheets credentials are only used by the local dev server.
+  if (!import.meta.env?.DEV) return [];
+
+  if (import.meta.env?.VITE_USE_MOCK_MATCHES === 'true') {
     const { default: mockMatches } = await import('./matches.mock.js');
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return mockMatches;
   }
 
-  return fetchSheetMatches({ signal });
+  const { fetchSheetMatches } = await import('./matches_sheets.js');
+  return fetchSheetMatches({ signal, sports: MATCH_SPORTS });
 }

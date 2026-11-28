@@ -6,16 +6,16 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'vite';
 
-// --mock checks the actual opt-in source. Normal checks keep their isolated fixture
-// injection and force the flag off, regardless of a developer's local env setting.
+// Both modes use the real provider. Normal checks simulate the Sheets HTTP response.
 const useMockMode = process.argv.includes('--mock');
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0 },
-  define: { 'import.meta.env.VITE_USE_MOCK_MATCHES': JSON.stringify(useMockMode ? 'true' : 'false') },
-  plugins: useMockMode ? [] : [{
-  name: 'isolated-match-fixtures', enforce: 'pre',
-  transform(code, id) { if (id.replaceAll('\\', '/').endsWith('/src/data/matches.js')) return code.replace('return [];', 'if (globalThis.__ACOP_TEST_ERROR__) throw new Error("Test failure"); return globalThis.__ACOP_TEST_MATCHES__ || [];'); },
-}] });
+  define: {
+    'import.meta.env.VITE_USE_MOCK_MATCHES': JSON.stringify(useMockMode ? 'true' : 'false'),
+    'import.meta.env.VITE_SHEET_ID': JSON.stringify('fixture-sheet'),
+    'import.meta.env.VITE_SHEETS_API_KEY': JSON.stringify('fixture-key'),
+  },
+});
 await server.listen();
 const origin = server.resolvedUrls.local[0];
 // Isolate storage and browser state from the user's normal Chrome profile.
@@ -116,6 +116,19 @@ try {
       assert.equal(await evaluate('document.querySelectorAll(".matches-team-logo--fallback").length'), 2);
     });
   } else {
+  await command('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const nativeFetch = window.fetch;
+    window.fetch = async (input, options) => {
+      if (!String(input).startsWith('https://sheets.googleapis.com/')) return nativeFetch(input, options);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      options.signal.throwIfAborted();
+      if (window.__ACOP_TEST_ERROR__) return new Response(null, { status: 503 });
+      const ranges = new URL(input).searchParams.getAll('ranges');
+      return Response.json({ valueRanges: ranges.map((range, i) => ({
+        range, values: window.__ACOP_TEST_ROWS__?.[i] ?? [],
+      })) });
+    };
+  ` });
   await navigate();
   await check('Empty schedule, tabs, day controls, and selected sport persistence', async () => {
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match schedule coming soon/);
@@ -151,7 +164,16 @@ try {
   });
   await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule'); });
   const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
-  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify(fixture)};localStorage.setItem('acop.matches.sport','volleyball');` });
+  const rows = [
+    [[fixture[0].teamA.id, fixture[0].teamA.name, fixture[0].teamA.logo], [fixture[0].teamB.id, fixture[0].teamB.name]],
+    fixture[0].teamA.players.map(({ id, name, isCaptain }) => ['a', id, name, isCaptain ?? false]),
+    fixture.map(({ matchId, sport, day, scheduledAt, stage, court, scoreA, scoreB, status }) =>
+      [matchId, sport, 'a', 'b', day, scheduledAt, stage, court, scoreA, scoreB, status]),
+  ];
+  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_ROWS__=${JSON.stringify(rows)};localStorage.setItem('acop.matches.sport','volleyball');
+    const update = sessionStorage.getItem('acop.fixtureUpdate');
+    if (update) window.__ACOP_TEST_ROWS__[2][5].splice(8, 3, 9, 1, 'FINISHED');
+  ` });
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await command('Page.navigate', { url: `${origin}matches` });
@@ -209,6 +231,8 @@ try {
     }
     await evaluate('document.querySelectorAll(".matches-match-card")[5].click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');
+    assert.equal(await evaluate('location.pathname'), '/matches/TEST05');
+    assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 0 to 1');
     assert.equal(await evaluate('document.querySelector(".matches-controls") === null'), true, 'Sticky controls must unmount with the overview');
     assert.equal(await evaluate('document.querySelector(".battle-page__captain").previousElementSibling.textContent'), 'Captain');
     await waitFor('document.querySelectorAll(".matches-team-logo--fallback").length === 4');
@@ -220,9 +244,19 @@ try {
     await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
     assert.match(await evaluate('document.querySelector(".matches-day-selector button[aria-pressed=true]").textContent'), /Day 1/);
   });
+  await check('Direct Battle Page reload shows changed Sheets fixture score and status', async () => {
+    await command('Page.navigate', { url: `${origin}matches/TEST05` });
+    await waitFor('document.querySelector(".battle-page__scoreboard")');
+    await evaluate('sessionStorage.setItem("acop.fixtureUpdate", "true")');
+    await command('Page.reload');
+    await waitFor('document.querySelector(".matches-status--finished")');
+    assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 9 to 1');
+  });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });
-    await navigate();
+    await command('Page.navigate', { url: `${origin}matches` });
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("Loading")');
+    await waitFor('document.querySelector(".matches-state[role=alert]")');
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Unable to load the schedule/);
     await evaluate('window.__ACOP_TEST_ERROR__ = false; document.querySelector(".matches-retry").click()');
     await waitFor('document.querySelectorAll(".matches-day-selector button").length === 2');
