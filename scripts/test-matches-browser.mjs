@@ -259,6 +259,9 @@ try {
       window.__advanceFeed(60001)`);
     await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
+    await evaluate('window.__advanceFeed(60001)');
+    await waitFor('window.__feedRequests === 3 && !document.querySelector(".matches-sync").textContent.includes("Updating scores")');
+    assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
 
     await evaluate(`window.__ACOP_TEST_ERROR__ = false;
       Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109, status: 'FINISHED' });
@@ -270,11 +273,11 @@ try {
     assert.match(await evaluate('document.querySelector(".matches-day-selector [aria-pressed=true]").textContent'), /Day 1/);
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Volleyball');
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
-    assert.equal(await evaluate('window.__feedRequests'), 3);
+    assert.equal(await evaluate('window.__feedRequests'), 4);
 
     await evaluate('window.__keptCard.click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');
-    assert.equal(await evaluate('window.__feedRequests'), 3);
+    assert.equal(await evaluate('window.__feedRequests'), 4);
     await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21;
       window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
       window.__advanceFeed(60001)`);
@@ -292,6 +295,7 @@ try {
     await evaluate('window.__ACOP_TEST_ERROR__ = true; window.__advanceFeed(900000)');
     await waitFor('document.querySelector(".matches-state[role=alert]")?.textContent.includes("Match data expired")');
     assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard")'), null);
+    await waitFor('!document.querySelector(".matches-sync").textContent.includes("Updating scores")');
     await evaluate('window.__ACOP_TEST_ERROR__ = false; window.__advanceFeed(60001)');
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
   });

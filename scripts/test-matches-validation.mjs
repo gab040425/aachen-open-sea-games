@@ -154,16 +154,16 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   await refresh();
   assert.equal(current().status, 'LIVE');
   assert.equal(current().scoreA, 0);
-  chess[8] = 1.5;
+  chess[8] = 1;
   await refresh();
-  assert.equal(current().scoreA, 1.5);
-  chess[8] = 2.5;
-  chess[9] = 1.5;
+  assert.equal(current().scoreA, 1);
+  chess[8] = 2;
+  chess[9] = 1;
   chess[10] = 'FINISHED';
   await refresh();
   assert.equal(current().status, 'FINISHED');
-  assert.equal(current().scoreA, 2.5);
-  assert.equal(current().scoreB, 1.5);
+  assert.equal(current().scoreA, 2);
+  assert.equal(current().scoreB, 1);
 
   rows[0][0][2] = '/new-logo.png';
   rows[0][1][2] = 'javascript:private-logo';
@@ -176,7 +176,7 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   rows[2].push(['new-match', ...rows[2][0].slice(1)]);
   const removedId = rows[2].splice(2, 1)[0][0];
   await refresh();
-  assert.equal(current().scoreA, 2.5);
+  assert.equal(current().scoreA, 2);
   assert.equal(current().teamA.logo, '/new-logo.png');
   assert.equal(current().teamB.logo, undefined);
   assert.deepEqual(current().teamA.players.map(({ isCaptain }) => isCaptain), [false, true]);
@@ -190,7 +190,7 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   assert.ok(!matches.some(({ matchId }) => matchId === removedId));
 
   const lastGood = time;
-  chess[10] = 'private bad status';
+  chess[8] = 2.5;
   let state = await refresh();
   assert.equal(state.serverStale, true);
   assert.equal(state.updatedAt, lastGood);
@@ -199,19 +199,26 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   const reads = sheetReads;
   await refresh(5_000);
   assert.equal(sheetReads, reads);
-  chess[10] = 'FINISHED';
+  for (let i = 0; i < 2; i++) {
+    state = await refresh();
+    assert.equal(state.serverStale, true);
+    assert.equal(state.updatedAt, lastGood);
+    assert.equal(current().scoreA, 2);
+  }
+  chess[8] = 3;
   state = await refresh();
+  assert.equal(current().scoreA, 3);
   assert.equal(state.serverStale, false);
   assert.ok(state.updatedAt > lastGood);
   outage = true;
   state = await refresh();
   assert.equal(state.serverStale, true);
-  assert.equal(current().scoreA, 2.5);
+  assert.equal(current().scoreA, 3);
   state = await refresh(840_000);
   assert.equal(lastResponse.status, 502);
   assert.equal(state.expired, true);
   assert.ok(state.refreshError);
-  assert.equal(current().scoreA, 2.5);
+  assert.equal(current().scoreA, 3);
   outage = false;
   rows = [[], [], []];
   state = await refresh();

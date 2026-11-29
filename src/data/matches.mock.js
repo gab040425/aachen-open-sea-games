@@ -26,7 +26,7 @@ const sports = [
   { sport: 'basketball', prefix: 'BB', size: 10, scores: [120, 115], court: 'Demo Court B' },
   { sport: 'futsal', prefix: 'FT', size: 7, scores: [4, 2], court: 'Demo Court C' },
   { sport: 'badminton', prefix: 'BD', size: 2, scores: [2, 0], court: 'Demo Court D' },
-  { sport: 'chess', prefix: 'CH', size: 4, scores: [2.5, 1.5], court: 'Demo Chess Hall' },
+  { sport: 'chess', prefix: 'CH', size: 4, scores: [3, 1], court: 'Demo Chess Hall' },
 ];
 
 // Every sport has both days, unknown scores, finished results, simultaneous LIVE

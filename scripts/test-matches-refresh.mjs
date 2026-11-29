@@ -84,7 +84,7 @@ test('coalesces a Strict Mode resubscription and cancels an abandoned request an
   assert.equal(store.calls.length, 1);
   const shared = store.refresh();
   assert.equal(store.refresh(), shared);
-  await store.advance(90_000);
+  await store.advance(20_000);
   assert.equal(store.calls.length, 1);
   second();
   await store.advance(0);
@@ -93,9 +93,9 @@ test('coalesces a Strict Mode resubscription and cancels an abandoned request an
   store.subscribe(() => {});
   await flush();
   assert.equal(store.calls.length, 2);
-  resolvers[1](data(epoch + 90_000, [{ matchId: 'new' }]));
+  resolvers[1](data(epoch + 20_000, [{ matchId: 'new' }]));
   await flush();
-  resolvers[0](data(epoch + 100_000, [{ matchId: 'abandoned' }]));
+  resolvers[0](data(epoch + 21_000, [{ matchId: 'abandoned' }]));
   await flush();
   assert.equal(store.getSnapshot().matches[0].matchId, 'new');
 });
@@ -180,4 +180,85 @@ test('parses API metadata and ignores malformed timestamps and cache labels', as
     'X-Matches-Stale': 'maybe',
   } });
   assert.deepEqual(await getMatchesSnapshot(), { matches: [], updatedAt: null, cache: null, serverStale: false });
+});
+
+test('scheduled polling recovers from consecutive invalid-sheet HTTP responses without manual retry', async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let score = 0;
+  let status = 200;
+  let inFlight = 0;
+  let peakRequests = 0;
+  globalThis.fetch = async () => {
+    inFlight++;
+    peakRequests = Math.max(peakRequests, inFlight);
+    await flush();
+    inFlight--;
+    if (status === 502) return Response.json({ error: 'Matches spreadsheet data is invalid' }, { status });
+    return Response.json([{
+      matchId: 'test', sport: 'volleyball', day: 1, scheduledAt: '2026-12-05T10:00:00Z',
+      stage: 'Group', court: 'Court 1', status: 'LIVE', scoreA: score,
+      teamA: { id: 'a', name: 'A' }, teamB: { id: 'b', name: 'B' },
+    }]);
+  };
+  const store = harness(() => getMatchesSnapshot());
+  const stop = store.subscribe(() => {});
+  await flush();
+  await flush();
+  const lastGood = store.getSnapshot().matches;
+  assert.equal(lastGood[0].scoreA, 0);
+  status = 502;
+  for (let i = 0; i < 3; i++) {
+    await store.advance(60_000);
+    await flush();
+    assert.strictEqual(store.getSnapshot().matches, lastGood);
+    assert.match(store.getSnapshot().refreshError.message, /502/);
+    assert.equal(store.getSnapshot().loading, false);
+    assert.equal(store.getSnapshot().refreshing, false);
+    assert.equal(store.resources().timers, 1);
+  }
+  status = 200;
+  score = 2;
+  await store.advance(60_000);
+  await flush();
+  assert.equal(store.getSnapshot().matches[0].scoreA, 2);
+  assert.equal(store.getSnapshot().refreshError, null);
+  assert.equal(store.calls.length, 5);
+  assert.equal(peakRequests, 1);
+  stop();
+  await store.advance(0);
+  assert.equal(store.resources().timers, 0);
+});
+
+test('a hung initial or background request times out and leaves polling able to recover', async () => {
+  let mode = 'hung';
+  let resolveLate;
+  const store = harness((time) => mode === 'hung'
+    ? new Promise((resolve) => { resolveLate = resolve; })
+    : data(time, [{ matchId: 'good' }]));
+  const stop = store.subscribe(() => {});
+  await flush();
+  await store.advance(25_000);
+  assert.equal(store.calls[0].aborted, true);
+  assert.equal(store.getSnapshot().loading, false);
+  assert.equal(store.getSnapshot().error.name, 'TimeoutError');
+  mode = 'good';
+  await store.advance(60_000);
+  assert.equal(store.getSnapshot().error, null);
+  resolveLate(data(epoch + 90_000, [{ matchId: 'late' }]));
+  await flush();
+  assert.equal(store.getSnapshot().matches[0].matchId, 'good');
+  mode = 'hung';
+  await store.advance(60_000);
+  assert.equal(store.getSnapshot().refreshing, true);
+  await store.advance(25_000);
+  assert.equal(store.calls.at(-1).aborted, true);
+  assert.equal(store.getSnapshot().refreshing, false);
+  assert.equal(store.getSnapshot().refreshError.name, 'TimeoutError');
+  assert.equal(store.getSnapshot().matches[0].matchId, 'good');
+  mode = 'good';
+  await store.advance(60_000);
+  assert.equal(store.getSnapshot().refreshError, null);
+  stop();
+  await store.advance(0);
 });

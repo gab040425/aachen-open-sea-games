@@ -14,7 +14,7 @@ Keep the three tab names and the required headers in row 1 exactly as shown. Ent
 - Use `volleyball`, `basketball`, `futsal`, `badminton`, or `chess`.
 - Keep the workbook timezone at `Europe/Berlin`. Day 1 is December 5, 2026 and Day 2 is December 6, 2026. Use native date/time cells or enter offset ISO text such as `2026-12-05T10:00:00+01:00`. Check that the day matches the Berlin date.
 - Use `UPCOMING` for a scheduled match. When it begins, set `LIVE` and enter scores as they are confirmed. When it ends, record the final scores and set `FINISHED`.
-- Leave an unrecorded score blank. Enter **0** for a confirmed zero. Fractional scores such as `2.5` are supported. Use the event’s agreed scoring rules.
+- Leave an unrecorded score blank. Enter **0** for a confirmed zero. Use nonnegative whole numbers. Use the event’s agreed scoring rules.
 - Set `POSTPONED` or `CANCELLED` to publish that outcome. To reschedule, update `scheduled_at`, `day` if needed, `court` if applicable, and the status when the schedule is confirmed. Keep the match row to show a cancellation. Removing the row removes the published match.
 - Leave a missing logo blank or omit player rows for a team with no public lineup. The website uses a placeholder or a lineup message. Player display names and captain flags are public when included. Only publish organizer-approved lineup information.
 

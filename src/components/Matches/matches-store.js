@@ -1,6 +1,7 @@
 ﻿export const MATCHES_REFRESH_INTERVAL_MS = 60_000;
 export const MATCHES_MAX_AGE_MS = 15 * 60_000;
 const RETRY_BACKOFF_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 25_000;
 
 export const INITIAL_MATCHES_STATE = {
   matches: [], loading: true, error: null, refreshing: false, refreshError: null,
@@ -39,8 +40,15 @@ export function createMatchesStore(provider, {
 
   function schedule() {
     clearTimer(timer);
-    if (!active || !visible()) return;
+    if (!active) return;
     const deadlines = [];
+    if (!visible()) {
+      if (pending && !pending.controller.signal.aborted) {
+        timer = setTimer(onVisible, Math.max(0, pending.deadline - now()));
+      }
+      return;
+    }
+    if (pending && !pending.controller.signal.aborted) deadlines.push(pending.deadline);
     if (!pending && !snapshot?.mock) deadlines.push(Math.max((completedAt ?? now()) + intervalMs, retryAt ?? 0));
     if (!pending && retryAt !== undefined) deadlines.push(retryAt);
     if (snapshot && !snapshot.mock) {
@@ -61,13 +69,20 @@ export function createMatchesStore(provider, {
       return;
     }
     retryAt = undefined;
-    const request = { controller: new AbortController() };
+    const request = { controller: new AbortController(), deadline: now() + REQUEST_TIMEOUT_MS };
+    const { signal } = request.controller;
     pending = request;
 
-    request.task = Promise.resolve().then(() => {
-      request.controller.signal.throwIfAborted();
-      return provider({ signal: request.controller.signal });
-    }).then((result) => {
+    let onAbort;
+    const aborted = new Promise((_resolve, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    const retrieval = Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      return provider({ signal });
+    });
+    request.task = Promise.race([retrieval, aborted]).then((result) => {
       if (pending !== request) return;
       const data = Array.isArray(result) ? { matches: result } : result;
       if (!Array.isArray(data?.matches)) throw new Error('Invalid matches snapshot');
@@ -90,6 +105,7 @@ export function createMatchesStore(provider, {
       if (pending !== request) return;
       publish(snapshot ? { refreshError: error } : { loading: false, error });
     }).finally(() => {
+      signal.removeEventListener('abort', onAbort);
       if (pending !== request) return;
       pending = undefined;
       completedAt = now();
@@ -102,8 +118,11 @@ export function createMatchesStore(provider, {
   }
 
   function onVisible() {
+    if (pending && now() >= pending.deadline && !pending.controller.signal.aborted) {
+      pending.controller.abort(new DOMException('Matches request timed out', 'TimeoutError'));
+    }
     if (!visible()) {
-      clearTimer(timer);
+      schedule();
       return;
     }
     publish();

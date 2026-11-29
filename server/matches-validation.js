@@ -1,4 +1,4 @@
-﻿import { isMatchTimestamp, MATCH_SPORTS, MATCH_STATUSES, tournamentDay } from '../src/data/matches-contract.js';
+﻿import { isMatchScore, isMatchTimestamp, MATCH_SPORTS, MATCH_STATUSES, tournamentDay } from '../src/data/matches-contract.js';
 
 export const SHEETS_TIMEZONE = 'Europe/Berlin';
 export const MATCH_SHEET_SCHEMA = {
@@ -28,9 +28,9 @@ function timestamp(value) {
 
 function score(value) {
   if (blank(value)) return undefined;
-  if (typeof value !== 'number' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text(value))) return NaN;
+  if (typeof value !== 'number' && !/^\+?\d+$/.test(text(value))) return NaN;
   const number = Number(value);
-  return Number.isFinite(number) && number >= 0 ? number : NaN;
+  return isMatchScore(number) ? number : NaN;
 }
 
 function safeLogo(value) {
@@ -184,8 +184,8 @@ export function validateWorkbook({ timezone, valueRanges }) {
     if (!day) check.error(5, 'timestamp', 'Invalid match: use December 5 or 6, 2026 Berlin date/time, or ISO date/time with an explicit offset.');
     if (!stage) check.error(6, 'stage', 'Invalid match: enter the stage label.');
     if (!court) check.error(7, 'court', 'Invalid match: enter the court label.');
-    if (Number.isNaN(scoreA)) check.error(8, 'score', 'Invalid match: enter a finite nonnegative score or leave it blank.');
-    if (Number.isNaN(scoreB)) check.error(9, 'score', 'Invalid match: enter a finite nonnegative score or leave it blank.');
+    if (Number.isNaN(scoreA)) check.error(8, 'score', 'Invalid match: enter a nonnegative integer score or leave it blank.');
+    if (Number.isNaN(scoreB)) check.error(9, 'score', 'Invalid match: enter a nonnegative integer score or leave it blank.');
     if (!MATCH_STATUSES.includes(status)) check.error(10, 'status', 'Invalid match: use UPCOMING, LIVE, FINISHED, POSTPONED, or CANCELLED.');
     if (status === 'FINISHED' && (scoreA === undefined || scoreB === undefined)) {
       check.warn(scoreA === undefined ? 8 : 9, 'missing-final-score', 'Check whether both final scores should be recorded.');

@@ -31,7 +31,7 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
     valueRanges: fixtureRanges([[[' 10 ', ' Team A ', '/logo.png'], [20, 'Team B']], [['', '', '', false], [10, 1, 'First', false], [10, 'p2', 'Captain', ' true '], [10, 'p3', 'Also captain', true], [10, 'p4', 'Third', 'FALSE'], [10, 'p5', 'Fourth']], [
         [],
         [101, 'volleyball', 10, '20', '1', 46361 + 11.5 / 24, 'Group', 'Court A', 0, '', ' live '],
-        ['M2', 'chess', '20', 10, 2, '2026-12-05T23:30:00Z', 'Final', 'Court B', '2.5', '0', 'FINISHED'],
+        ['M2', 'chess', '20', 10, 2, '2026-12-05T23:30:00Z', 'Final', 'Court B', '2', '0', 'FINISHED'],
       ]]),
   });
 
@@ -71,7 +71,7 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
     });
     assert.equal(second.teamA, first.teamB);
     assert.equal(second.teamB, first.teamA);
-    assert.equal(second.scoreA, 2.5);
+    assert.equal(second.scoreA, 2);
     assert.equal(second.scoreB, 0);
     assert.equal(second.day, 2);
     assert.equal(matchTime(second.scheduledAt), '00:30');
