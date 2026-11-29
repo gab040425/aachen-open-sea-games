@@ -1,5 +1,6 @@
 ﻿import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { generateKeyPairSync } from 'node:crypto';
 import { createMatchesHandler } from '../api/matches.js';
 import { authorizeSheets } from '../server/google-sheets-auth.js';
 import { fetchSheetMatches } from '../server/matches-sheets.js';
@@ -11,6 +12,9 @@ const env = {
   GOOGLE_SERVICE_ACCOUNT_EMAIL: 'fixture-email',
   GOOGLE_PRIVATE_KEY: 'fixture-key-line1\\nfixture-key-line2',
 };
+const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey
+  .export({ type: 'pkcs8', format: 'pem' }).trim();
+const email = 'fixture@project.iam.gserviceaccount.com';
 
 async function request(handler, method = 'GET') {
   const headers = new Map();
@@ -120,8 +124,8 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
   await t.test('authenticates with a normalized key and read-only scope, then serves normalized JSON', async () => {
     class FakeJWT {
       constructor({ email, key, scopes }) {
-        assert.equal(email, env.GOOGLE_SERVICE_ACCOUNT_EMAIL);
-        assert.equal(key, 'fixture-key-line1\nfixture-key-line2');
+        assert.equal(email, 'fixture@project.iam.gserviceaccount.com');
+        assert.ok(key === pem, 'Normalized PEM must match the generated test key');
         assert.deepEqual(scopes, ['https://www.googleapis.com/auth/spreadsheets.readonly']);
       }
       async authorize() { return { access_token: 'fixture-token' }; }
@@ -130,9 +134,9 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
       assert.equal(headers.Authorization, 'Bearer fixture-token');
       return isMetadataRequest(url) ? metadataResponse() : Response.json(payload());
     };
-    for (const privateKey of [env.GOOGLE_PRIVATE_KEY, 'fixture-key-line1\r\nfixture-key-line2']) {
+    for (const privateKey of [pem, pem.replaceAll('\n', '\r\n'), '"' + pem.replaceAll('\n', '\\n') + '"', "'" + pem.replaceAll('\n', '\\r\\n') + "'"]) {
       const handler = createMatchesHandler({
-        env: { ...env, GOOGLE_PRIVATE_KEY: privateKey },
+        env: { ...env, GOOGLE_PRIVATE_KEY: privateKey, GOOGLE_SERVICE_ACCOUNT_EMAIL: email },
         authorize: (config) => authorizeSheets(config, FakeJWT),
         cacheOptions: { now: () => 0 },
       });
@@ -156,7 +160,7 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
   });
 
   await t.test('sanitizes authentication, upstream and malformed-data errors', async () => {
-    const authError = await request(createMatchesHandler({ env, authorize: async () => { throw new Error('fixture-secret'); } }));
+    const authError = await request(createMatchesHandler({ env, logAuthFailure: () => {}, authorize: async () => { throw new Error('fixture-secret'); } }));
     assert.equal(authError.status, 502);
     assert.deepEqual(authError.body, { error: 'Matches service could not authenticate with Google' });
     let now = 0;
@@ -171,4 +175,59 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
     assert.equal(invalid.status, 502);
     assert.deepEqual(invalid.body, { error: 'Matches spreadsheet data is invalid' });
   });
+});
+
+test('token diagnostics classify only allowlisted categories and keep the public 502 unchanged', async () => {
+  const oauth = (error, error_description, status = 400) => ({
+    response: { status, data: { error, error_description, assertion: 'fixture-secret' } },
+  });
+  const cases = [
+    [oauth('invalid_grant', 'Invalid JWT Signature.'), 'jwt_signature_rejected', 400],
+    [oauth('invalid_grant', 'fixture-secret'), 'jwt_rejected', 400],
+    [oauth('deleted_client', 'fixture-secret', 401), 'credentials_invalid_or_revoked', 401],
+    [oauth('invalid_client', 'fixture-secret'), 'service_account_configuration', 400],
+    [{ cause: { code: 'ENOTFOUND' } }, 'network_error', null],
+    [{ code: 'ETIMEDOUT' }, 'authentication_timeout', null],
+    [oauth('fixture-secret', 'fixture-secret', 418), 'token_http_error', null],
+    [null, 'missing_access_token', null],
+  ];
+  for (const [upstream, category, status] of cases) {
+    class FakeJWT {
+      async authorize() {
+        if (upstream) throw upstream;
+        return {};
+      }
+    }
+    const messages = [];
+    const handler = createMatchesHandler({
+      env: { ...env, GOOGLE_SERVICE_ACCOUNT_EMAIL: email, GOOGLE_PRIVATE_KEY: pem },
+      authorize: (config) => authorizeSheets(config, FakeJWT),
+      logAuthFailure: (...args) => messages.push(args),
+      cacheOptions: { now: () => 0 },
+    });
+    for (let i = 0; i < 2; i++) {
+      const response = await request(handler);
+      assert.equal(response.status, 502);
+      assert.deepEqual(response.body, { error: 'Matches service could not authenticate with Google' });
+    }
+    assert.deepEqual(messages, [['[matches] Google token exchange failed', { category, status }]]);
+  }
+});
+
+test('malformed key or email fails before constructing a token client', async () => {
+  class UnexpectedJWT { constructor() { assert.fail('Unexpected token client'); } }
+  for (const [overrides, category] of [
+    [{ GOOGLE_PRIVATE_KEY: 'invalid' }, 'invalid_pem'],
+    [{ GOOGLE_PRIVATE_KEY: pem + '"' }, 'invalid_pem'],
+    [{ GOOGLE_SERVICE_ACCOUNT_EMAIL: '"' + email + '"' }, 'service_account_configuration'],
+  ]) {
+    const messages = [];
+    const handler = createMatchesHandler({
+      env: { ...env, GOOGLE_SERVICE_ACCOUNT_EMAIL: email, GOOGLE_PRIVATE_KEY: pem, ...overrides },
+      authorize: (config) => authorizeSheets(config, UnexpectedJWT),
+      logAuthFailure: (_event, diagnostic) => messages.push(diagnostic),
+    });
+    assert.equal((await request(handler)).status, 502);
+    assert.deepEqual(messages, [{ category, status: null }]);
+  }
 });

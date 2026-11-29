@@ -1,4 +1,4 @@
-﻿import { authorizeSheets, readSheetsConfig } from '../server/google-sheets-auth.js';
+﻿import { authorizeSheets, readSheetsConfig, sheetsAuthDiagnostic } from '../server/google-sheets-auth.js';
 import { fetchSheetMatches, InvalidSheetData } from '../server/matches-sheets.js';
 import { createSnapshotCache } from '../server/snapshot-cache.js';
 import { validateMatches } from '../src/data/matches-contract.js';
@@ -8,6 +8,7 @@ export function createMatchesHandler({
   authorize = authorizeSheets,
   loadMatches = fetchSheetMatches,
   cacheOptions,
+  logAuthFailure = console.warn,
 } = {}) {
   const getSnapshot = createSnapshotCache(async () => {
     const config = readSheetsConfig(env);
@@ -16,7 +17,8 @@ export function createMatchesHandler({
     let token;
     try {
       token = await authorize(config);
-    } catch {
+    } catch (error) {
+      logAuthFailure('[matches] Google token exchange failed', sheetsAuthDiagnostic(error));
       throw { status: 502, message: 'Matches service could not authenticate with Google' };
     }
 
