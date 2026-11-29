@@ -9,6 +9,7 @@ export function createMatchesHandler({
   loadMatches = fetchSheetMatches,
   cacheOptions,
   logAuthFailure = console.warn,
+  logValidationFailure = console.warn,
 } = {}) {
   const getSnapshot = createSnapshotCache(async () => {
     const config = readSheetsConfig(env);
@@ -26,6 +27,13 @@ export function createMatchesHandler({
     try {
       matches = await loadMatches({ sheetId: config.sheetId, token });
     } catch (error) {
+      if (error instanceof InvalidSheetData) {
+        const issues = error.issues.filter(({ severity }) => severity === 'error');
+        logValidationFailure('[matches] Workbook validation failed', JSON.stringify({
+          total: issues.length,
+          issues: issues.slice(0, 20),
+        }));
+      }
       const message = error instanceof InvalidSheetData
         ? 'Matches spreadsheet data is invalid'
         : 'Matches service could not retrieve Google Sheets data';
@@ -34,6 +42,7 @@ export function createMatchesHandler({
     try {
       return validateMatches(matches);
     } catch {
+      logValidationFailure('[matches] Normalized response validation failed', { reason: 'invalid_match_contract' });
       throw { status: 502, message: 'Matches spreadsheet data is invalid' };
     }
   }, cacheOptions);

@@ -17,7 +17,7 @@ Both React routes use `useMatches()`. The hook handles loading, retry, failures,
 
 `getMatches()` validates the response before rendering and forwards its abort signal. The function returns the same public array shape for fresh and stale successes.
 
-Each match contains `matchId`, `sport`, `day`, `scheduledAt`, `stage`, `court`, `status`, `teamA`, and `teamB`. Optional `scoreA` and `scoreB` are nonnegative safe integers. Zero is displayed and a missing score is rendered as a dash. The supported sports are volleyball, basketball, futsal, badminton, and chess. Statuses are `UPCOMING`, `LIVE`, `FINISHED`, `POSTPONED`, and `CANCELLED`. Status is supplied by the workbook.
+Each match contains `matchId`, `sport`, `day`, `scheduledAt`, `stage`, `court`, `status`, `teamA`, and `teamB`. Optional `scoreA` and `scoreB` are finite nonnegative numbers. Zero is displayed and a missing score is rendered as a dash. The supported sports are volleyball, basketball, futsal, badminton, and chess. Statuses are `UPCOMING`, `LIVE`, `FINISHED`, `POSTPONED`, and `CANCELLED`. Status is supplied by the workbook.
 
 Teams contain `id`, `name`, and optionally `logo` and `players`. Each player contains `id`, `name`, and boolean `isCaptain`. An unavailable logo uses the shield and a missing lineup has its own message. IDs are case-sensitive strings. The adapter rejects duplicate source IDs, invalid required cells, unresolved team references, and self-matches. It derives the day from the timestamp in Berlin and checks the workbook day column. The only supported tournament dates are December 5 and 6, 2026.
 

@@ -39,7 +39,7 @@ Every upstream refresh reads row 1 and the data below it in the same values requ
 
 - Use stable, unique IDs and existing team references. Store identifiers as plain text to keep leading zeros.
 - Use Berlin-local native date cells in a workbook set to `Europe/Berlin`, or use ISO timestamps with an explicit offset or `Z`. Day 1 is December 5, 2026 and Day 2 is December 6, 2026. The explicit day must agree with the derived Berlin day.
-- Leave unknown scores blank and use zero for a recorded zero. Scores may be nonnegative whole numbers.
+- Leave unknown scores blank and use zero for a recorded zero. Scores may be finite nonnegative numbers, including fractions.
 - Use true or false checkbox values or equivalent text flags for captaincy. Blank flags are false. An otherwise empty row with an unchecked checkbox is ignored.
 - Leave missing logos blank and use a browser-loadable image location for a supplied logo. An unused lineup has no player rows. Only publish player display names intended for public access.
 

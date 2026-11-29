@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createMatchesHandler } from '../api/matches.js';
 import { createMatchesStore } from '../src/components/Matches/matches-store.js';
 import { getMatchesSnapshot } from '../src/data/matches.js';
+import { validateMatches } from '../src/data/matches-contract.js';
 import { inspectSheetMatches } from '../server/matches-sheets.js';
 import { validateWorkbook } from '../server/matches-validation.js';
 import { runValidation } from './validate-matches.mjs';
@@ -190,7 +191,7 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   assert.ok(!matches.some(({ matchId }) => matchId === removedId));
 
   const lastGood = time;
-  chess[8] = 2.5;
+  chess[8] = -2.5;
   let state = await refresh();
   assert.equal(state.serverStale, true);
   assert.equal(state.updatedAt, lastGood);
@@ -205,20 +206,20 @@ test('populated match workflow crosses real validator, API cache and frontend fe
     assert.equal(state.updatedAt, lastGood);
     assert.equal(current().scoreA, 2);
   }
-  chess[8] = 3;
+  chess[8] = 7.5;
   state = await refresh();
-  assert.equal(current().scoreA, 3);
+  assert.equal(current().scoreA, 7.5);
   assert.equal(state.serverStale, false);
   assert.ok(state.updatedAt > lastGood);
   outage = true;
   state = await refresh();
   assert.equal(state.serverStale, true);
-  assert.equal(current().scoreA, 3);
+  assert.equal(current().scoreA, 7.5);
   state = await refresh(840_000);
   assert.equal(lastResponse.status, 502);
   assert.equal(state.expired, true);
   assert.ok(state.refreshError);
-  assert.equal(current().scoreA, 3);
+  assert.equal(current().scoreA, 7.5);
   outage = false;
   rows = [[], [], []];
   state = await refresh();
@@ -226,4 +227,67 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   assert.equal(state.serverStale, false);
   assert.deepEqual(state.matches, []);
   assert.equal(sheetReads, metadataReads);
+});
+
+test('logs actionable, redacted source cells and keeps the public validation response generic', async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const rows = tournamentRows();
+  rows[2][0][0] = 'M01';
+  rows[2][0][10] = 'COMPLETED';
+  rows[2][0][8] = -2.5;
+  rows[1].push(['001', 'p2', '', 'sensitive-string']);
+  rows[2].splice(0, 0, []);
+  globalThis.fetch = async (url) => isMetadataRequest(url)
+    ? metadataResponse()
+    : Response.json({ valueRanges: fixtureRanges(rows) });
+  const logs = [];
+  const handler = createMatchesHandler({ env, authorize, logValidationFailure: (...params) => logs.push(params) });
+  let body;
+  const res = { setHeader() {}, end(value) { body = JSON.parse(value); } };
+  await handler({ method: 'GET' }, res);
+  await handler({ method: 'GET' }, res);
+  assert.equal(res.statusCode, 502);
+  assert.deepEqual(body, { error: 'Matches spreadsheet data is invalid' });
+  assert.equal(logs.length, 1, 'Backoff must not repeat the same validation log for each request');
+  const [[, details]] = logs;
+  const { issues } = JSON.parse(details);
+  const status = issues.find(({ rule }) => rule === 'status');
+  assert.deepEqual(status, {
+    severity: 'error', tab: 'Matches', row: 3, column: 'status', cell: 'K3', rule: 'status',
+    message: 'Invalid match: use UPCOMING, LIVE, FINISHED, POSTPONED, or CANCELLED.',
+    received: { value: 'COMPLETED', type: 'string' }, matchId: 'M01',
+    expected: { value: 'UPCOMING | LIVE | FINISHED | POSTPONED | CANCELLED', type: 'string' },
+  });
+  assert.deepEqual(issues.find(({ cell }) => cell === 'I3').received, { value: -2.5, type: 'number' });
+  assert.deepEqual(issues.find(({ rule }) => rule === 'captain').received, { value: '[redacted]', type: 'string' });
+  assert.doesNotMatch(JSON.stringify(logs), /sensitive-string|Fictional Player|fixture-token/);
+});
+
+test('normalizes fractional and integer scores without rounding and preserves blanks', () => {
+  function validateScore(value) {
+    const rows = tournamentRows();
+    rows[2][0][8] = value;
+    return validateWorkbook({ timezone: 'Europe/Berlin', valueRanges: fixtureRanges(rows) });
+  }
+  const accepted = [0, 1, 0.5, 2.5, 7.5, 1.23456789];
+  for (const expected of accepted) {
+    for (const input of [expected, String(expected)]) {
+      const result = validateScore(input);
+      assert.equal(result.issues.filter(({ severity }) => severity === 'error').length, 0);
+      assert.equal(validateMatches(result.matches)[0].scoreA, expected);
+    }
+  }
+  for (const input of ['', ' ', null, undefined]) {
+    const result = validateScore(input);
+    assert.equal('scoreA' in validateMatches(result.matches)[0], false);
+  }
+  for (const input of [-1, -0.5, '-2.5', 'not a score', NaN, Infinity, 'Infinity', true]) {
+    const result = validateScore(input);
+    assert.ok(result.issues.some(({ rule, cell }) => rule === 'score' && cell === 'I2'));
+  }
+  const [match] = validateScore(2.5).matches;
+  for (const scoreA of [-0.5, '2.5', NaN, Infinity]) {
+    assert.throws(() => validateMatches([{ ...match, scoreA }]), /Invalid matches response/);
+  }
 });

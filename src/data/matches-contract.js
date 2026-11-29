@@ -26,7 +26,7 @@ export function isMatchTimestamp(value) {
 }
 
 const text = (value) => typeof value === 'string' && value.trim() !== '';
-export const isMatchScore = (value) => Number.isSafeInteger(value) && value >= 0;
+export const isMatchScore = (value) => Number.isFinite(value) && value >= 0;
 const score = (value) => value == null || isMatchScore(value);
 const player = (value) => text(value?.id) && text(value.name) && typeof value.isCaptain === 'boolean';
 const team = (value) => text(value?.id) && text(value.name) &&
