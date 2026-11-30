@@ -127,9 +127,36 @@
       202
     ]
   },
+  "Merch-Both-Model.jpg": {
+    "width": 1728,
+    "height": 3072,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
+  "Merch-Jersey-Back-Model.jpg": {
+    "width": 1728,
+    "height": 3072,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
   "Merch-Jersey-Back.jpg": {
     "width": 1600,
     "height": 2000,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
+  "Merch-Jersey-Front-Model.jpg": {
+    "width": 1728,
+    "height": 3072,
     "widths": [
       400,
       800,
@@ -145,9 +172,27 @@
       1600
     ]
   },
+  "Merch-Tshirt-Back-Model.jpg": {
+    "width": 1728,
+    "height": 3072,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
   "Merch-Tshirt-Back.jpg": {
     "width": 1600,
     "height": 2000,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
+  "Merch-Tshirt-Front-Model.jpg": {
+    "width": 1728,
+    "height": 3072,
     "widths": [
       400,
       800,

@@ -20,6 +20,37 @@
 .faq-list details[open] summary::after { content: "−"; }
 .faq-list details p { margin-top: 18px; color: var(--color-text-muted); font-size: 15px; line-height: 1.5; }
 
+.faq-venue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  max-width: 580px;
+  margin-top: 18px;
+}
+.faq-venue__pin {
+  display: grid; place-items: center;
+  width: 36px; height: 36px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+.faq-venue__location { display: grid; gap: 5px; line-height: 1.45; }
+.faq-venue__location strong { color: var(--color-text); font-size: 15px; }
+.faq-venue__location address { color: var(--color-text-muted); font-size: 14px; font-style: normal; }
+.faq-venue__directions {
+  grid-column: 2;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.faq-venue__directions:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .faq-venue__directions { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
+}
+
 @media (max-width: 860px) {
   #faq .split { grid-template-columns: 1fr; }
 }
