@@ -34,7 +34,7 @@ const merch = [
     price: '11€',
     // Design renders for now (cut from Final Jersey.png). Photoshoot pictures later:
     // images: ['Merch-Jersey-1.jpg', 'Merch-Jersey-2.jpg', 'Merch-Jersey-3.jpg', 'Merch-Jersey-4.jpg'],
-    images: ['Merch-Jersey-Back.jpg', 'Merch-Jersey-Front.jpg'],   // close-ups also available: Merch-Jersey-Detail.jpg, Merch-Jersey-Crest.jpg
+    images: ['Merch-Jersey-Back-Model.jpg', 'Merch-Jersey-Front-Model.jpg', 'Merch-Both-Model.jpg', 'Merch-Jersey-Back.jpg', 'Merch-Jersey-Front.jpg'],   // close-ups also available: Merch-Jersey-Detail.jpg, Merch-Jersey-Crest.jpg
     storyTitle: 'Unity in Motion',
     // one string per paragraph: the story and meaning of the design
     story: [
@@ -51,7 +51,7 @@ const merch = [
     price: '12€',
     // Design renders for now (cut from Final T-Shirt.png). Photoshoot pictures later:
     // images: ['Merch-Tshirt-1.jpg', 'Merch-Tshirt-2.jpg', 'Merch-Tshirt-3.jpg', 'Merch-Tshirt-4.jpg'],
-    images: ['Merch-Tshirt-Back.jpg', 'Merch-Tshirt-Front.jpg'],   // close-ups also available: Merch-Tshirt-Detail.jpg, Merch-Tshirt-Logo.jpg
+    images: ['Merch-Tshirt-Back-Model.jpg', 'Merch-Tshirt-Front-Model.jpg', 'Merch-Both-Model.jpg', 'Merch-Tshirt-Back.jpg', 'Merch-Tshirt-Front.jpg'],   // close-ups also available: Merch-Tshirt-Detail.jpg, Merch-Tshirt-Logo.jpg
     storyTitle: 'Energy & Heritage',
     story: [
       'On the front, handwritten lettering wrapped in fiery florals captures the passion and energy of sport, a homage to the cultures we come from.',
