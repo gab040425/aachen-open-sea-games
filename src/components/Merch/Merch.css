@@ -1,3 +1,8 @@
+#merchandise {
+  --merch-preview-aspect-ratio: 1 / 1;
+  --merch-preview-crop-position: center 75%;
+}
+
 .merch-countdown { margin-top: 28px; }
 .merch-card-price { margin-left: 10px; font-family: var(--font-body); font-size: 16px; color: var(--color-accent); }
 .merch-combo-note { margin-top: 20px; font-size: 14px; color: var(--color-text-soft); }
@@ -15,8 +20,8 @@
   transition: transform .2s, box-shadow .2s;
 }
 .merch-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px var(--shadow-card); }
-.merch-card-photo { aspect-ratio: 4 / 5; }
-.merch-card-photo img { width: 100%; height: 100%; object-fit: cover; }
+#merchandise .merch-card-photo { aspect-ratio: var(--merch-preview-aspect-ratio); }
+#merchandise .merch-card-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--merch-preview-crop-position); }
 .merch-card-name {
   display: flex; justify-content: space-between; align-items: center;
   padding: 22px; font-family: var(--font-heading); font-size: 24px;

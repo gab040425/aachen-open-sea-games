@@ -22,6 +22,7 @@
 }
 .hero-details .icon { width: 18px; height: 18px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.hero-actions .hero-matches-link { white-space: nowrap; }
 .hero-countdown { margin-top: 44px; }
 
 /* Player group: fills the right-hand column and scales with it.
@@ -90,6 +91,7 @@
   /* buttons and pills share the countdown's width, so the hero reads as one column */
   .hero-actions { order: 4; width: 100%; max-width: 300px; gap: 8px; }
   .hero-actions .btn { flex: 1; justify-content: center; gap: 8px; padding: 11px 8px; font-size: 13px; }
+  .hero-actions .hero-matches-link { flex-basis: auto; }
   .hero-actions .btn .icon { width: 14px; height: 14px; }
   .hero-details { order: 5; justify-content: center; gap: 6px; margin: 20px 0 0; font-size: 12px; }
   .hero-details span { gap: 6px; padding: 5px 10px 5px 8px; }

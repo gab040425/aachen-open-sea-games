@@ -5,8 +5,6 @@ import Icon from '../Icon/Icon';
 import Countdown from '../Countdown/Countdown';
 import { onFrame } from '../../lib/ticker';
 import { nextHeroCountdown } from '../../data/countdowns';
-import links from '../../data/links';
-import FormButton from '../FormButton/FormButton';
 import './Hero.css';
 
 export default function Hero() {
@@ -56,8 +54,9 @@ export default function Hero() {
         </div>
 
         <div className="hero-actions">
-          {/* switches on by itself while player registration is open */}
-          <FormButton href={links.playerRegistration} window="registration">Register now</FormButton>
+          <Link to="/matches" className="btn btn-primary hero-matches-link">
+            View Matches &amp; Fixtures <Icon name="arrow" />
+          </Link>
           <Link to="/merchandise/jersey" className="btn btn-dark">Shop merch</Link>
         </div>
 

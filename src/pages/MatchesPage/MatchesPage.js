@@ -184,7 +184,7 @@ export default function MatchesPage() {
       <div id="matches-panel" ref={panelRef} role="tabpanel" aria-labelledby={`matches-tab-${view}`} tabIndex="0" className="matches-panel">
         {showStandings ? <StandingsTable group={group} feed={standingsFeed} /> : renderSchedule()}
       </div>
-      {!showStandings && <p className="matches-page__timezone">All match times are shown in Europe/Berlin.</p>}
+      {!showStandings && <p className="matches-page__timezone">All match times are shown in CET time zone.</p>}
     </div>
   );
 }
