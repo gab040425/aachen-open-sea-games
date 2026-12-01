@@ -325,6 +325,41 @@ try {
     await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
     assert.equal(await evaluate('window.__standingsRequests'), calls + 2);
   });
+  await check('All six standings tables show W, L and optional D without Played at desktop and mobile widths', async () => {
+    const competitions = [
+      ['volleyball', 'open'], ['basketball', 'open'], ['futsal', 'open'],
+      ['badminton', 'mens-doubles'], ['badminton', 'mixed-doubles'], ['chess', 'open'],
+    ];
+    const groups = competitions.map(([sport, competitionKey], index) => ({
+      sport, competitionKey, groupId: 'A', incomplete: false,
+      rows: [{
+        rank: 1, tied: false, team: { id: String(index), name: `Long standings team name ${index}` },
+        played: sport === 'basketball' ? 5 : 6, wins: 3, losses: 2, points: 9,
+        ...(sport !== 'basketball' && { draws: 1 }),
+        qualification: { position: sport === 'chess' ? 'C1' : 'advance', confirmed: false },
+      }],
+    }));
+    await navigate();
+    await evaluate(`window.__STANDINGS_FIXTURE__=${JSON.stringify({ state: 'provisional', groups })};
+      document.querySelector("#matches-tab-standings").click()`);
+    await waitFor('document.querySelector(".matches-standings__table")');
+    for (const width of [1280, 390, 320]) {
+      await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      for (const [index, [sport, key]] of competitions.entries()) {
+        const label = `${sport} / ${key} at ${width}px`;
+        await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
+        await waitFor(`document.querySelector(".matches-standings__team")?.textContent.includes("Long standings team name ${index}")`);
+        const hasDraws = sport !== 'basketball';
+        assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-standings__table thead th")].map(el => [el.textContent, el.getAttribute("aria-label")])'), [
+          ['Rank', null], ['Team', null], ['W', 'Won'], ['L', 'Lost'],
+          ...(hasDraws ? [['D', 'Drawn']] : []), ['Pts', 'Tournament points'],
+        ], label);
+        assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-standings__table tbody td")].map(el => el.textContent)'), hasDraws ? ['1', '3', '2', '1', '9'] : ['1', '3', '2', '9'], label);
+        assert.ok(await evaluate('(() => {const panel=document.querySelector(".matches-standings");return panel.scrollWidth<=panel.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth})()'), label);
+        assert.ok(await evaluate('Boolean(document.querySelector(".matches-standings__team .matches-team-logo") && document.querySelector("tbody tr[data-qualification]"))'), label);
+      }
+    }
+  });
   await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule'); });
   const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First', isCaptain: false }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
   const setScores = [{ number: 1, scoreA: 20, scoreB: 17 }, { number: 2, scoreA: 18, scoreB: 20 }];

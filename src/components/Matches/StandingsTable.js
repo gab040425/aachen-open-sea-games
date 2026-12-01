@@ -26,15 +26,14 @@ export default function StandingsTable({ group, feed }) {
           <tr>
             <th scope="col">Rank</th>
             <th scope="col">Team</th>
-            <th scope="col" aria-label="Played">P</th>
             <th scope="col" aria-label="Won">W</th>
-            {showDraws && <th scope="col" aria-label="Drawn">D</th>}
             <th scope="col" aria-label="Lost">L</th>
+            {showDraws && <th scope="col" aria-label="Drawn">D</th>}
             <th scope="col" aria-label="Tournament points">Pts</th>
           </tr>
         </thead>
         <tbody>
-          {group.rows.map(({ rank, tied, team, played, wins, draws, losses, points, qualification }) => {
+          {group.rows.map(({ rank, tied, team, wins, draws, losses, points, qualification }) => {
             const position = group.incomplete ? null : qualification.position;
             return (
               <tr key={team.id} data-qualification={position || undefined}>
@@ -52,10 +51,9 @@ export default function StandingsTable({ group, feed }) {
                     </span>
                   </div>
                 </th>
-                <td>{played}</td>
                 <td>{wins}</td>
-                {showDraws && <td>{draws}</td>}
                 <td>{losses}</td>
+                {showDraws && <td>{draws}</td>}
                 <td>{points}</td>
               </tr>
             );

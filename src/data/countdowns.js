@@ -27,7 +27,7 @@ const countdowns = [
   {
     id: 'merch-presale',   // merch section and merch pages
     start: '2026-10-31T20:00:00+01:00',
-    end:   '2026-12-01T23:59:00+01:00',
+    end:   '2026-12-04T23:59:00+01:00',
     labels: { before: 'Merch presale opens in', during: 'Merch presale ends in' },
     doneText: 'The merch presale has ended.',
   },
