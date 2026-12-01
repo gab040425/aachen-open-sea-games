@@ -306,7 +306,7 @@ try {
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("not configured")');
     await evaluate('document.querySelectorAll(".matches-sport-selector button")[0].click()');
     await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
-    await evaluate('window.__keptStandingsRow=document.querySelector("tbody tr");window.__STANDINGS_ERROR__=true;window.__advanceFeed(61000)');
+    await evaluate('window.__keptStandingsRow=document.querySelector("tbody tr");window.__STANDINGS_ERROR__=true;window.__advanceFeed(31000)');
     await waitFor('document.querySelector(".matches-sync__warning")?.textContent.includes("Standings may be outdated")');
     assert.equal(await evaluate('document.querySelector("tbody tr") === window.__keptStandingsRow'), true);
     assert.equal(await evaluate('window.__standingsRequests'), calls + 1);
@@ -314,7 +314,7 @@ try {
     await evaluate(`window.__STANDINGS_ERROR__=false;
       const [a,b]=window.__STANDINGS_FIXTURE__.groups[1].rows;
       a.tied=false; a.qualification.position='advance'; b.tied=false; b.rank=2;
-      window.__advanceFeed(61000)`);
+      window.__advanceFeed(31000)`);
     await waitFor('document.querySelector("tbody tr[data-qualification=advance]")');
     assert.equal(await evaluate('document.querySelector("tbody tr") === window.__keptStandingsRow'), true);
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
@@ -324,6 +324,19 @@ try {
     await evaluate('document.querySelector("#matches-tab-standings").click()');
     await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
     assert.equal(await evaluate('window.__standingsRequests'), calls + 2);
+
+    await evaluate('document.querySelector("#matches-tab-list").click()');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("coming soon") && !document.querySelector(".matches-sync").textContent.includes("Updating")');
+    const activeMatchesCalls = await evaluate('window.__feedRequests');
+    await evaluate('window.__advanceFeed(31000)');
+    await waitFor(`window.__feedRequests === ${activeMatchesCalls + 1} && !document.querySelector(".matches-sync").textContent.includes("Updating")`);
+    assert.equal(await evaluate('window.__standingsRequests'), calls + 2, 'Inactive Standings should not poll');
+
+    await evaluate(`window.__STANDINGS_FIXTURE__.groups[1].rows[0].points = 3;
+      document.querySelector("#matches-tab-standings").click()`);
+    await waitFor('document.querySelector(".matches-standings__table tbody td:last-child")?.textContent === "3"');
+    assert.equal(await evaluate('window.__standingsRequests'), calls + 3, 'Returning to overdue Standings should fetch once');
+    assert.equal(await evaluate('window.__feedRequests'), activeMatchesCalls + 1);
   });
   await check('All six standings tables show W, L and optional D without Played at desktop and mobile widths', async () => {
     const competitions = [
@@ -464,16 +477,16 @@ try {
       window.__feedScroll = scrollY;
       window.__feedScrollCalls = window.__scrolls.length;
       window.__ACOP_TEST_ERROR__ = true;
-      window.__advanceFeed(60001)`);
+      window.__advanceFeed(30001)`);
     await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
-    await evaluate('window.__advanceFeed(60001)');
+    await evaluate('window.__advanceFeed(30001)');
     await waitFor('window.__feedRequests === 3 && !document.querySelector(".matches-sync").textContent.includes("Updating scores")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
 
     await evaluate(`window.__ACOP_TEST_ERROR__ = false;
       Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109.5, status: 'FINISHED' });
-      window.__advanceFeed(60001)`);
+      window.__advanceFeed(30001)`);
     await waitFor('window.__keptCard.querySelector(".matches-status--finished")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard && document.activeElement === window.__keptCard'), true);
     assert.equal(await evaluate('scrollY === window.__feedScroll && window.__scrolls.length === window.__feedScrollCalls'), true);
@@ -488,15 +501,15 @@ try {
     assert.equal(await evaluate('window.__feedRequests'), 4);
     await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21.25;
       window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
-      window.__advanceFeed(60001)`);
+      window.__advanceFeed(30001)`);
     await waitFor('document.querySelector(".battle-page__scoreboard .matches-score")?.getAttribute("aria-label") === "Score: 109.5 to 21.25"');
     assert.equal(await evaluate('location.pathname'), '/matches/TEST05');
     assert.equal(await evaluate('document.querySelector(".battle-page__captain")'), null);
-    await evaluate('window.__keptSync = document.querySelector(".matches-sync time").dateTime; window.__FEED_STALE = true; window.__advanceFeed(60001)');
+    await evaluate('window.__keptSync = document.querySelector(".matches-sync time").dateTime; window.__FEED_STALE = true; window.__advanceFeed(30001)');
     await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
     assert.equal(await evaluate('document.querySelector(".matches-sync time").dateTime'), await evaluate('window.__keptSync'));
     assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard .matches-score").getAttribute("aria-label")'), 'Score: 109.5 to 21.25');
-    await evaluate('window.__FEED_STALE = false; window.__ACOP_TEST_MATCHES__.splice(5, 1); window.__advanceFeed(60001)');
+    await evaluate('window.__FEED_STALE = false; window.__ACOP_TEST_MATCHES__.splice(5, 1); window.__advanceFeed(30001)');
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
     assert.equal(await evaluate('document.querySelector(".battle-page__back").getAttribute("href")'), '/matches');
@@ -504,7 +517,7 @@ try {
     await waitFor('document.querySelector(".matches-state[role=alert]")?.textContent.includes("Match data expired")');
     assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard")'), null);
     await waitFor('!document.querySelector(".matches-sync").textContent.includes("Updating scores")');
-    await evaluate('window.__ACOP_TEST_ERROR__ = false; window.__advanceFeed(60001)');
+    await evaluate('window.__ACOP_TEST_ERROR__ = false; window.__advanceFeed(30001)');
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
   });
   await check('Direct Battle Page reload shows changed API fixture score and status', async () => {
@@ -567,7 +580,7 @@ try {
       window.__cardHeight = window.__card.offsetHeight;
       window.__chess = window.__ACOP_TEST_MATCHES__.find(m => m.matchId === "TEST-CH");
       window.__chess.scoring = { stageKey: "C1_FINAL", winnerUnresolved: true };
-      window.__advanceFeed(61000)`);
+      window.__advanceFeed(31000)`);
     await waitFor('!window.__card.querySelector("[data-result]")');
     assert.ok(await evaluate('window.__card === document.querySelector("[data-match-id=TEST-CH] a") && window.__card.offsetHeight === window.__cardHeight'));
     await evaluate('window.__card.click()');
@@ -575,7 +588,7 @@ try {
     await evaluate(`window.__board = document.querySelector(".battle-page__scoreboard");
       window.__boardHeight = window.__board.offsetHeight;
       window.__chess.scoring = { stageKey: "C1_FINAL", officialWinnerId: "a", winnerId: "a" };
-      window.__advanceFeed(61000)`);
+      window.__advanceFeed(31000)`);
     await waitFor('document.querySelector(".battle-page__winner-label:not([hidden])")');
     assert.ok(await evaluate('window.__board === document.querySelector(".battle-page__scoreboard") && window.__board.offsetHeight === window.__boardHeight'));
     assert.match(await evaluate('window.__board.querySelector(".matches-score").getAttribute("aria-label")'), /Score: 2 to 2\. Winner: Very long/);

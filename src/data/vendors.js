@@ -11,55 +11,54 @@ export const vendorSection = {
 };
 
 // Menu URLs are served from public/images/.
-// Fill in headline and description to replace the section placeholders for that vendor.
 const vendors = [
   {
     id: 'vendor-01',
     name: 'i.e., Coffee',
     menuImage: '/images/VendorMenu1.jpg',
     alt: 'Vendor 1 menu',
-    headline: 'Great Games Start with Great Coffee.',
-    description: "Early morning matches? A long day of cheering? Or just running low on energy? i.e., Coffee has your back! From comforting cappuccinos and specialty brews to refreshing cold brews and Indonesian Kopi Susu Gula Aren, there's a little pick-me-up for every moment. Because sometimes, the real MVP is caffeine.",
+    headline: 'Espresso Yourself!',
+    description: "Some express themselves through spectacular goals, others through questionable refereeing decisions. We prefer espresso. From comforting cappuccinos and specialty brews to refreshing cold brews and Indonesian Kopi Susu Gula Aren, i.e., Coffee has everything you need to stay energised throughout the tournament. Performance enhancement has never tasted this good.",
   },
   {
     id: 'vendor-02',
     name: 'Kaiser Nasi Lemak & Sambal',
     menuImage: '/images/VendorMenu2.jpg',
     alt: 'Vendor 2 menu',
-    headline: "Malaysia's Unofficial Love Language.",
-    description: "Ask any Malaysian what happiness tastes like, and chances are they'll say nasi lemak. Fragrant coconut rice, fiery sambal, crispy fried chicken or delicious prawns, Kaiser brings the Malaysian favourite straight to Aachen! And if you're already missing that sambal before finishing your plate, grab a jar to take home. Fair warning: you might start putting it on everything. ",
+    headline: "No Rice, No Glory.",
+    description: "Kaiser brings Malaysia's iconic nasi lemak to Aachen with fragrant coconut rice, fiery sambal and delicious toppings. Countless hours of preparation, years of culinary ambition and a questionable amount of confidence have led to this moment. Come hungry, leave happy, and please don't inflate the chef's ego any further. ",
   },
   {
     id: 'vendor-03',
     name: 'Geprek Semarangan Aachen',
     menuImage: '/images/VendorMenu3.jpg',
     alt: 'Vendor 3 menu',
-    headline: 'Think You Can Handle the Heat?',
-    description: "The competition isn't just happening on the courts! Geprek Semarangan Aachen is bringing the heat with its irresistible Ayam Geprek Original, cheesy Geprek Mozzarella and flavour-packed Ayam Gepuk. Choose your spice level, grab a plate and put your taste buds to the test. Level 5, anyone?",
+    headline: 'We Take Smashing Very Seriously.',
+    description: "Who said smashing was exclusive to badminton? Geprek Semarangan Aachen has been smashing chicken long before you stepped onto the court. Get your hands on their Ayam Geprek Original, cheesy Geprek Mozzarella or flavour-packed Ayam Gepuk. Choose your spice level wisely, though. At Level 5, even the strongest athletes might need a timeout.",
   },
   {
     id: 'vendor-04',
     name: 'Rumah Celine',
     menuImage: '/images/VendorMenu4.jpg',
     alt: 'Vendor 4 menu',
-    headline: 'Homemade Happiness on a Plate.',
-    description: "Missing the taste of home? Rumah Celine is bringing that homemade goodness to Aachen with its delicious Nasi Taichan, complete with flavourful chicken, crispy spinach, omelette and fluffy white rice. Don't forget to try their juicy beef pentol with sweet soy sauce or spicy sambal. Fifteen little bites of joy — who's counting calories on game day anyway?",
+    headline: 'Getting Served Never Felt So Good',
+    description: "Getting served on the court might hurt your pride, but getting served at Rumah Celine is a different story. Enjoy their homemade Nasi Taichan with flavourful chicken, crispy spinach, omelette and fluffy white rice, or treat yourself to juicy beef pentol with sweet soy sauce or spicy sambal. Finally, a serving you won't mind receiving.",
   },
   {
     id: 'vendor-05',
-    name: 'Waroeng Makan & Warung Mahmi',
+    name: 'Waroeng Makan & Warung Malumi',
     menuImage: '/images/VendorMenu5.jpg',
     alt: 'Vendor 5 menu',
-    headline: 'Big Flavours, Bigger Appetites.',
-    description: "Get ready for a delicious Indonesian double act! Waroeng Makan is serving up smoky grilled beef ribs, flavour-packed chicken rice and its creatively named Sate Ayam GTA VI. Meanwhile, Warung Mahmi brings comforting bowls of bakso, iconic Indomie and delightfully chewy QQ Balls. Whether you're craving a hearty meal or a quick snack, this duo has you covered. No cheat codes required!",
+    headline: "We've Got Beef.",
+    description: "Got beef with your opponents? Leave the rivalry on the court and get some actual beef instead. Waroeng Makan brings you smoky grilled beef ribs, flavour-packed chicken rice and the legendary Sate Ayam GTA VI, while Warung Mahmi serves comforting bakso, iconic Indomie and chewy QQ Balls. Two stalls, plenty of beef, absolutely no bad blood.",
   },
   {
     id: 'vendor-06',
     name: 'Mi Nudeln',
     menuImage: '/images/VendorMenu6.jpg',
     alt: 'Vendor 6 menu',
-    headline: 'From Vietnam with Love.',
-    description: "Take your taste buds on a little trip to Vietnam! Mi Nudeln brings you delicious rice and noodle dishes with your choice of tofu or char siu chicken. Cool down with a refreshing peach, orange and lemongrass tea, or recharge with a classic Vietnamese iced coffee. And for the sweet finale? Silky tofu pudding with chewy black pearls. Who needs a plane ticket when Vietnam is right here?"
+    headline: 'Putting the Mi in Team.',
+    description: "They say there's no 'I' in team, but nobody said anything about Mi. Fuel yourself with delicious Vietnamese rice and noodle dishes, featuring tofu or char siu chicken. Recharge with Vietnamese iced coffee or refreshing peach, orange and lemongrass tea, and finish with silky tofu pudding and chewy black pearls. Teamwork is important, but so is feeding yourself."
   },
   {
     id: 'vendor-07',
@@ -67,15 +66,15 @@ const vendors = [
     menuImage: '/images/VendorMenu7.jpg',
     alt: 'Vendor 7 menu',
     headline: 'Meet Your Perfect Match(a).',
-    description: "Team Coffee or Team Matcha? At BST Coffee, everyone wins! From classic flat whites and creamy strawberry matcha lattes to their Mont Blanc special and nostalgic kaya toast, there's plenty to fall in love with. Spend at least €8 and you might even walk away with a lucky draw prize. Now that's a winning combination!",
+    description: "Still looking for your perfect match? Perhaps you've been searching on the wrong court. From creamy strawberry matcha lattes and classic flat whites to their Mont Blanc special and nostalgic kaya toast, BST Coffee has something to make your heart skip a beat. Spend at least €8 for a chance to win a lucky draw prize. Who knows? You might just get lucky.",
   },
   {
     id: 'vendor-08',
     name: 'Batagor Maknyos',
     menuImage: '/images/VendorMenu8.jpg',
     alt: 'Vendor 8 menu',
-    headline: 'Six Bites of Happiness.',
-    description: "Crispy on the outside, delicious on the inside! Batagor Maknyos brings Indonesian street food straight to Aachen with its golden fried tofu bites, topped with sweet soy sauce and a special peanut sauce. Six pieces for just €5 — perfect for sharing with your teammates. Although we wouldn't blame you for keeping them all to yourself!",
+    headline: 'The Only Balls Worth Chasing.',
+    description: "You've spent all day chasing balls around the court. Isn't it about time you caught something delicious? Batagor Maknyos brings you crispy Indonesian fried tofu bites, topped with sweet soy sauce and a special peanut sauce. Get six pieces for just €5. Sharing with your teammates is encouraged, but in this particular game, being selfish is perfectly acceptable.",
   },
 ];
 

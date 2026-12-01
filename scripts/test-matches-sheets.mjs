@@ -143,7 +143,7 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
       const { status, body, headers } = await request(handler);
       assert.equal(status, 200);
       assert.equal(headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
-      assert.equal(headers.get('Vercel-CDN-Cache-Control'), 'public, s-maxage=60, must-revalidate');
+      assert.equal(headers.get('Vercel-CDN-Cache-Control'), 'public, s-maxage=30, must-revalidate');
       assert.deepEqual(body, await getMatches());
       assert.doesNotMatch(JSON.stringify(body), /fixture-(?:key|token|email|sheet)|valueRanges/);
     }

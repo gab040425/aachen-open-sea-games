@@ -160,11 +160,11 @@ test('both endpoints share a validated cached payload and retain it on failure',
   };
   const [schedule, standings] = await Promise.all([request('matches'),request('standings')]);
   assert.ok(Array.isArray(schedule.body));assert.equal(standings.body.groups.length,1);assert.equal(loads,1);
-  now=60_000;fail=true;
+  now=30_000;fail=true;
   assert.equal((await request('standings')).state,'STALE');
   assert.equal((await request('matches')).state,'STALE');
   assert.equal(loads,2);
-  now=120_000;fail=false;
+  now=60_000;fail=false;
   assert.equal((await request('matches')).state,'REFRESH');
   assert.equal(loads,3);
 });

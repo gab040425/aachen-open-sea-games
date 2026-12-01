@@ -84,26 +84,26 @@ function expectError(response, status, error) {
 test('cold load, remaining CDN lifetime, expiry, populated refresh and empty-cache hit', async (t) => {
   const local = setup(t);
   const first = await local.get();
-  expectCache(first, 'MISS', start, 60);
+  expectCache(first, 'MISS', start, 30);
   assert.equal(first.body[0].scoreA, 0);
   local.advance(12_100);
-  expectCache(await local.get(), 'HIT', start, 47);
-  local.advance(47_899);
+  expectCache(await local.get(), 'HIT', start, 17);
+  local.advance(17_899);
   expectCache(await local.get(), 'HIT', start, 0);
   assert.deepEqual(local.counts(), { sheets: 1, auth: 1 });
   local.sheets(async () => fixture({ score: 8, status: 'FINISHED' }));
   local.advance(1);
   const refresh = await local.get();
-  expectCache(refresh, 'REFRESH', start + 60_000, 60);
+  expectCache(refresh, 'REFRESH', start + 30_000, 30);
   assert.equal(refresh.body[0].scoreA, 8);
   assert.equal(refresh.body[0].status, 'FINISHED');
-  local.advance(60_000);
+  local.advance(30_000);
   local.sheets(async () => fixture());
   const empty = await local.get();
-  expectCache(empty, 'REFRESH', start + 120_000, 60);
+  expectCache(empty, 'REFRESH', start + 60_000, 30);
   assert.deepEqual(empty.body, []);
   const hit = await local.get();
-  expectCache(hit, 'HIT', start + 120_000, 60);
+  expectCache(hit, 'HIT', start + 60_000, 30);
   assert.deepEqual(hit.body, []);
   assert.deepEqual(local.counts(), { sheets: 3, auth: 3 });
 });
@@ -119,20 +119,20 @@ test('concurrent cold and expired requests coalesce, including after a disconnec
   assert.deepEqual(local.counts(), { sheets: 1, auth: 1 });
   release(fixture());
   await first.complete;
-  expectCache(await second, 'MISS', start, 60);
+  expectCache(await second, 'MISS', start, 30);
 
-  local.advance(60_000);
+  local.advance(30_000);
   const requests = Array.from({ length: 5 }, () => local.get());
   await new Promise(setImmediate);
   assert.deepEqual(local.counts(), { sheets: 2, auth: 2 });
   release(fixture());
-  for (const result of await Promise.all(requests)) expectCache(result, 'REFRESH', start + 60_000, 60);
+  for (const result of await Promise.all(requests)) expectCache(result, 'REFRESH', start + 30_000, 30);
 });
 
 test('stale fallback, retry backoff, hard maximum age and recovery keep last valid data', async (t) => {
   const local = setup(t);
   const valid = (await local.get()).body;
-  local.advance(60_000);
+  local.advance(30_000);
   local.sheets(async () => new Response('fixture-secret', { status: 429 }));
   for (const response of await Promise.all([local.get(), local.get(), local.get()])) {
     expectCache(response, 'STALE', start, 0);
@@ -147,7 +147,7 @@ test('stale fallback, retry backoff, hard maximum age and recovery keep last val
   const invalid = await local.get();
   expectCache(invalid, 'STALE', start, 0);
   assert.deepEqual(invalid.body, valid);
-  local.advance(829_999);
+  local.advance(859_999);
   local.authorize(async () => { throw new Error('fixture-secret'); });
   expectCache(await local.get(), 'STALE', start, 0);
   local.advance(1);
@@ -158,7 +158,7 @@ test('stale fallback, retry backoff, hard maximum age and recovery keep last val
   local.authorize(async () => 'fixture-token');
   local.sheets(async () => fixture({ score: 2, status: 'FINISHED' }));
   const recovered = await local.get();
-  expectCache(recovered, 'REFRESH', start + 910_000, 60);
+  expectCache(recovered, 'REFRESH', start + 910_000, 30);
   assert.equal(recovered.body[0].scoreA, 2);
   assert.deepEqual(local.counts(), { sheets: 4, auth: 5 });
 });
@@ -176,6 +176,6 @@ test('cold errors are sanitized, backed off and never turned into empty success'
   expectError(await local.get(), 502, 'Matches spreadsheet data is invalid');
   local.advance(10_000);
   local.sheets(async () => fixture());
-  expectCache(await local.get(), 'MISS', start + 20_000, 60);
+  expectCache(await local.get(), 'MISS', start + 20_000, 30);
   assert.deepEqual(local.counts(), { sheets: 3, auth: 3 });
 });

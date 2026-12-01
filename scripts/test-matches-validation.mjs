@@ -134,7 +134,7 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   await feed.refresh();
   assert.deepEqual(feed.getSnapshot().matches, []);
   assert.equal(feed.getSnapshot().loading, false);
-  const refresh = async (elapsed = 60_000) => {
+  const refresh = async (elapsed = 30_000) => {
     time += elapsed;
     await feed.refresh();
     return feed.getSnapshot();
@@ -215,7 +215,7 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   state = await refresh();
   assert.equal(state.serverStale, true);
   assert.equal(current().scoreA, 7.5);
-  state = await refresh(840_000);
+  state = await refresh(870_000);
   assert.equal(lastResponse.status, 502);
   assert.equal(state.expired, true);
   assert.ok(state.refreshError);

@@ -56,7 +56,7 @@ function harness(provider) {
   };
 }
 
-test('fetches immediately and polls once at 60 seconds across two consumers, including empty to populated', async () => {
+test('fetches immediately and polls once at 30 seconds across two consumers, including empty to populated', async () => {
   const one = { matchId: '1' };
   const store = harness((time) => data(time, time === epoch ? [] : [one]));
   const unsubscribe = store.subscribe(() => {});
@@ -65,7 +65,7 @@ test('fetches immediately and polls once at 60 seconds across two consumers, inc
   assert.equal(store.calls.length, 1);
   assert.equal(store.getSnapshot().loading, false);
   assert.deepEqual(store.getSnapshot().matches, []);
-  await store.advance(59_999);
+  await store.advance(29_999);
   assert.equal(store.calls.length, 1);
   await store.advance(1);
   assert.equal(store.calls.length, 2);
@@ -131,7 +131,7 @@ test('retains data during failure, labels server and local staleness, expires at
   store.subscribe(() => {});
   await flush();
   mode = 'error';
-  await store.advance(60_000);
+  await store.advance(30_000);
   assert.equal(store.getSnapshot().refreshError.message, 'offline');
   assert.equal(store.getSnapshot().loading, false);
   assert.equal(store.getSnapshot().matches, retained);
@@ -142,7 +142,9 @@ test('retains data during failure, labels server and local staleness, expires at
   assert.equal(store.calls.length, 3);
   assert.equal(store.getSnapshot().serverStale, true);
   assert.equal(store.getSnapshot().refreshError, null);
-  await store.advance(50_000);
+  await store.advance(79_999);
+  assert.equal(store.getSnapshot().locallyStale, false);
+  await store.advance(1);
   assert.equal(store.getSnapshot().locallyStale, true);
   await store.advance(779_999);
   assert.equal(store.getSnapshot().expired, false);
@@ -209,7 +211,7 @@ test('scheduled polling recovers from consecutive invalid-sheet HTTP responses w
   assert.equal(lastGood[0].scoreA, 0);
   status = 502;
   for (let i = 0; i < 3; i++) {
-    await store.advance(60_000);
+    await store.advance(30_000);
     await flush();
     assert.strictEqual(store.getSnapshot().matches, lastGood);
     assert.match(store.getSnapshot().refreshError.message, /502/);
@@ -219,7 +221,7 @@ test('scheduled polling recovers from consecutive invalid-sheet HTTP responses w
   }
   status = 200;
   score = 2;
-  await store.advance(60_000);
+  await store.advance(30_000);
   await flush();
   assert.equal(store.getSnapshot().matches[0].scoreA, 2);
   assert.equal(store.getSnapshot().refreshError, null);
@@ -243,13 +245,13 @@ test('a hung initial or background request times out and leaves polling able to 
   assert.equal(store.getSnapshot().loading, false);
   assert.equal(store.getSnapshot().error.name, 'TimeoutError');
   mode = 'good';
-  await store.advance(60_000);
+  await store.advance(30_000);
   assert.equal(store.getSnapshot().error, null);
   resolveLate(data(epoch + 90_000, [{ matchId: 'late' }]));
   await flush();
   assert.equal(store.getSnapshot().matches[0].matchId, 'good');
   mode = 'hung';
-  await store.advance(60_000);
+  await store.advance(30_000);
   assert.equal(store.getSnapshot().refreshing, true);
   await store.advance(25_000);
   assert.equal(store.calls.at(-1).aborted, true);
@@ -257,7 +259,7 @@ test('a hung initial or background request times out and leaves polling able to 
   assert.equal(store.getSnapshot().refreshError.name, 'TimeoutError');
   assert.equal(store.getSnapshot().matches[0].matchId, 'good');
   mode = 'good';
-  await store.advance(60_000);
+  await store.advance(30_000);
   assert.equal(store.getSnapshot().refreshError, null);
   stop();
   await store.advance(0);

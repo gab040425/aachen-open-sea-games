@@ -1,5 +1,7 @@
-﻿export const MATCHES_REFRESH_INTERVAL_MS = 60_000;
+﻿export const MATCHES_REFRESH_INTERVAL_MS = 30_000;
 export const MATCHES_MAX_AGE_MS = 15 * 60_000;
+const STALE_WARNING_MS = 120_000;
+const TIMESTAMP_CLOCK_SKEW_MS = 60_000;
 const RETRY_BACKOFF_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -33,7 +35,7 @@ export function createMatchesStore(provider, {
 
   function publish(changes = {}) {
     const age = snapshot ? now() - snapshot.ageBase : 0;
-    const locallyStale = Boolean(snapshot && !snapshot.mock && age >= 2 * intervalMs);
+    const locallyStale = Boolean(snapshot && !snapshot.mock && age >= STALE_WARNING_MS);
     const expired = Boolean(snapshot && !snapshot.mock && age >= maxAgeMs);
     const next = { ...state, ...changes, locallyStale, expired };
     if (Object.keys(next).every((key) => Object.is(next[key], state[key]))) return;
@@ -55,7 +57,7 @@ export function createMatchesStore(provider, {
     if (!pending && !snapshot?.mock) deadlines.push(Math.max((completedAt ?? now()) + intervalMs, retryAt ?? 0));
     if (!pending && retryAt !== undefined) deadlines.push(retryAt);
     if (snapshot && !snapshot.mock) {
-      for (const offset of [2 * intervalMs, maxAgeMs]) {
+      for (const offset of [STALE_WARNING_MS, maxAgeMs]) {
         if (snapshot.ageBase + offset > now()) deadlines.push(snapshot.ageBase + offset);
       }
     }
@@ -91,7 +93,7 @@ export function createMatchesStore(provider, {
       if (data?.[dataKey] == null || (dataKey === 'matches' && !Array.isArray(data.matches))) {
         throw new Error('Invalid tournament snapshot');
       }
-      const stamp = Number.isFinite(data.updatedAt) && data.updatedAt <= now() + intervalMs
+      const stamp = Number.isFinite(data.updatedAt) && data.updatedAt <= now() + TIMESTAMP_CLOCK_SKEW_MS
         ? data.updatedAt : null;
       // A regional CDN may replay an older snapshot after a newer one was accepted.
       if (stamp !== null && snapshot?.updatedAt != null && stamp < snapshot.updatedAt) return;

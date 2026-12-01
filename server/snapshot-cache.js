@@ -1,5 +1,5 @@
 ﻿export const MATCHES_CACHE_POLICY = Object.freeze({
-  freshMs: 60_000,
+  freshMs: 30_000,
   maxStaleAgeMs: 15 * 60_000,
   retryDelayMs: 10_000,
 });

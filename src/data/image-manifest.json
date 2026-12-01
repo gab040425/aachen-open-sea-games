@@ -305,5 +305,68 @@
       800,
       1241
     ]
+  },
+  "VendorMenu2.jpg": {
+    "width": 1241,
+    "height": 1754,
+    "widths": [
+      400,
+      800,
+      1241
+    ]
+  },
+  "VendorMenu3.jpg": {
+    "width": 1587,
+    "height": 2245,
+    "widths": [
+      400,
+      800,
+      1587
+    ]
+  },
+  "VendorMenu4.jpg": {
+    "width": 1132,
+    "height": 1600,
+    "widths": [
+      400,
+      800,
+      1132
+    ]
+  },
+  "VendorMenu5.jpg": {
+    "width": 1414,
+    "height": 2000,
+    "widths": [
+      400,
+      800,
+      1414
+    ]
+  },
+  "VendorMenu6.jpg": {
+    "width": 1241,
+    "height": 1755,
+    "widths": [
+      400,
+      800,
+      1241
+    ]
+  },
+  "VendorMenu7.jpg": {
+    "width": 2550,
+    "height": 3300,
+    "widths": [
+      400,
+      800,
+      1600
+    ]
+  },
+  "VendorMenu8.jpg": {
+    "width": 1080,
+    "height": 1350,
+    "widths": [
+      400,
+      800,
+      1080
+    ]
   }
 }
