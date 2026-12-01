@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { countdownPhase } from '../../data/countdowns';
 import './Countdown.css';
 
@@ -11,7 +11,13 @@ const subscribe = (fn) => {
   if (!timer) timer = setInterval(() => { current = Date.now(); listeners.forEach((l) => l()); }, 1000);
   return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); timer = 0; } };
 };
-export const useNow = () => new Date(useSyncExternalStore(subscribe, () => current, () => current));
+export const CountdownRenderTime = createContext(null);
+
+export function useNow() {
+  const renderedAt = useContext(CountdownRenderTime);
+  // Hydrate with the same clock that produced the HTML, then follow the live clock.
+  return new Date(useSyncExternalStore(subscribe, () => current, () => renderedAt ?? current));
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 

@@ -4,17 +4,20 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createServer } from 'vite';
+import { createServer, preview } from 'vite';
 
-// Both modes use the real provider. Normal checks simulate the same-origin API response.
+// Development checks simulate the API or use opt-in mocks. Production checks serve dist.
 const useMockMode = process.argv.includes('--mock');
-const server = await createServer({
-  server: { host: '127.0.0.1', port: 0 },
-  define: {
-    'import.meta.env.VITE_USE_MOCK_MATCHES': JSON.stringify(useMockMode ? 'true' : 'false'),
-  },
-});
-await server.listen();
+const useProductionBuild = process.argv.includes('--production');
+const server = useProductionBuild
+  ? await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  : await createServer({
+    server: { host: '127.0.0.1', port: 0 },
+    define: {
+      'import.meta.env.VITE_USE_MOCK_MATCHES': JSON.stringify(useMockMode ? 'true' : 'false'),
+    },
+  });
+if (!useProductionBuild) await server.listen();
 const origin = server.resolvedUrls.local[0];
 // Isolate storage and browser state from the user's normal Chrome profile.
 const profile = await mkdtemp(path.join(tmpdir(), 'acop-browser-'));
@@ -46,7 +49,92 @@ try {
   await command('Emulation.setFocusEmulationEnabled', { enabled: true });
   await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__scrolls=[];const nativeScroll=window.scrollTo;window.scrollTo=function(...args){if(typeof args[0] === "object") window.__scrolls.push({options:args[0]});return nativeScroll.apply(this,args)};` });
   const navigate = async (route = '/matches') => { await command('Page.navigate', { url: `${origin.replace(/\/$/, '')}${route}` }); await waitFor('document.querySelector(".matches-state") && !document.querySelector(".matches-state").textContent.includes("Loading")'); };
-  if (useMockMode) {
+  if (useProductionBuild) {
+    const errors = [];
+    socket.addEventListener('message', ({ data }) => {
+      const { method, params } = JSON.parse(data);
+      if (method === 'Runtime.exceptionThrown') errors.push((params.exceptionDetails.exception?.description ?? params.exceptionDetails.text).split('\n')[0]);
+      if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) {
+        const message = params.args.map(arg => arg.value ?? arg.description).join(' ');
+        if (params.type === 'error' || /hydrat|server-rendered/i.test(message)) errors.push(message);
+      }
+    });
+    await command('Runtime.enable');
+    await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    const html = await (await fetch(origin)).text();
+    const renderTime = Number(html.match(/data-rendered-at="(\d+)"/)?.[1]);
+    assert.ok(Number.isFinite(renderTime), 'The build must include a prerendered clock snapshot');
+    const afterDeadline = renderTime < Date.parse('2026-12-01T23:59:00+01:00');
+    const browserTime = Date.parse(afterDeadline ? '2026-12-07T10:00:00+01:00' : '2026-11-15T10:00:00+01:00');
+    await command('Page.addScriptToEvaluateOnNewDocument', { source: `
+      Date.now = () => ${browserTime};
+      const rememberHeading = new MutationObserver(() => {
+        window.__prerenderedHeading = document.querySelector('#root h1');
+        if (window.__prerenderedHeading) rememberHeading.disconnect();
+      });
+      rememberHeading.observe(document, { childList: true, subtree: true });
+    ` });
+    await check('Prerendered home and merchandise hydrate across countdown deadlines', async () => {
+      for (const route of ['/', '/merchandise', '/merchandise/jersey', '/merchandise/t-shirt']) {
+        const home = route === '/';
+        // Vite Preview serves directory indexes with a slash. Vercel also serves the clean URL.
+        const documentPath = home ? route : route + '/';
+        const selector = home ? '.hero-countdown' : '.merch-page-countdown';
+        const currentMessage = home
+          ? (afterDeadline ? 'The Games are on!' : 'Registration closes in')
+          : (afterDeadline ? 'The merch presale has ended.' : 'Merch presale ends in');
+        errors.length = 0;
+        await command('Page.navigate', { url: new URL(documentPath, origin).href });
+        await waitFor(`location.pathname === ${JSON.stringify(documentPath)} && document.querySelector("${selector}")?.textContent.includes(${JSON.stringify(currentMessage)})`);
+        assert.equal(await evaluate('new URL(document.querySelector("link[rel=canonical]").href).pathname'), route);
+        assert.deepEqual(errors, [], route);
+        assert.equal(await evaluate('window.__prerenderedHeading === document.querySelector("#root h1")'), true, route);
+        if (route !== '/') {
+          await evaluate('document.querySelector(".carousel-arrow.next").click()');
+          await waitFor('document.querySelector(".carousel-count")?.textContent.startsWith("2 /")');
+          assert.ok(await evaluate('document.querySelector(".carousel-main img").decode().then(() => document.querySelector(".carousel-main img").naturalWidth > 0)'));
+        }
+      }
+    });
+    await check('Production Matches loads its schedule, Battle Page and Standings', async () => {
+      await command('Page.addScriptToEvaluateOnNewDocument', { source: `
+        const teamA = { id: 'a', name: 'Production fixture team A' };
+        const teamB = { id: 'b', name: 'Production fixture team B' };
+        const nativeFetch = window.fetch;
+        window.fetch = (input, options) => {
+          const headers = { 'X-Matches-Data-Updated-At': new Date(Date.now()).toISOString() };
+          if (input === '/api/matches') return Promise.resolve(Response.json([{
+            matchId: 'VB-PROD', sport: 'volleyball', day: 1, scheduledAt: '2026-12-05T10:00:00+01:00',
+            stage: 'Group A', court: 'Court A', status: 'FINISHED', teamA, teamB, scoreA: 1, scoreB: 1,
+            scoring: { competitionKey: 'open', stageKey: 'GROUP', sets: [{ number: 1, scoreA: 15, scoreB: 11 }, { number: 2, scoreA: 10, scoreB: 15 }] },
+          }], { headers }));
+          if (input === '/api/standings') return Promise.resolve(Response.json({
+            state: 'provisional', groups: [{
+              sport: 'volleyball', competitionKey: 'open', groupId: 'A', incomplete: false,
+              rows: [teamA, teamB].map(team => ({
+                rank: 1, tied: true, team, played: 1, wins: 0, draws: 1, losses: 0, points: 1,
+                qualification: { position: 'advance', confirmed: false },
+              })),
+            }],
+          }, { headers }));
+          return nativeFetch(input, options);
+        };
+      ` });
+      errors.length = 0;
+      await command('Page.navigate', { url: new URL('/matches/', origin).href });
+      await waitFor('location.pathname === "/matches/" && document.querySelector(".matches-sync time")');
+      await evaluate('document.querySelector(".matches-day-selector button").click()');
+      await waitFor('document.querySelector("[data-match-id=VB-PROD] a")');
+      assert.equal(await evaluate('document.querySelectorAll(".matches-sport-selector button").length'), 6);
+      await evaluate('document.querySelector("[data-match-id=VB-PROD] a").click()');
+      await waitFor('location.pathname === "/matches/VB-PROD" && document.querySelectorAll(".battle-page__set").length === 2');
+      await evaluate('document.querySelector(".battle-page__back").click()');
+      await waitFor('location.pathname === "/matches" && document.querySelector("[data-match-id=VB-PROD]")');
+      await evaluate('document.querySelector("#matches-tab-standings").click()');
+      await waitFor('document.querySelectorAll(".matches-standings__table tbody tr").length === 2');
+      assert.deepEqual(errors, []);
+    });
+  } else if (useMockMode) {
     await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await check('Actual development flag loads mock fixtures for every sport and both days', async () => {
       await command('Page.navigate', { url: `${origin}matches` });
@@ -431,7 +519,8 @@ try {
   // Tear down only resources created by this run, including its temporary profile.
   socket?.close();
   browser.kill();
-  await server.close();
+  if (useProductionBuild) await new Promise(resolve => server.httpServer.close(resolve));
+  else await server.close();
   await delay(500);
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
