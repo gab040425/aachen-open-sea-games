@@ -69,7 +69,10 @@ export async function inspectSheetMatches({ sheetId, token, signal, timeoutMs = 
     } catch {
       optional = { readIssue: true };
     }
-    const feature = parsePhaseData({ matches: report.matches, teamIds: report.teams.keys(), ...optional });
+    const feature = parsePhaseData({
+      matches: report.matches, teamIds: report.teams.keys(), ...optional,
+      matchRows: optional.matchRows ?? (optional.readIssue ? undefined : body.valueRanges[2].values),
+    });
     const { standings, issues } = calculateStandings(feature, report.teams);
     return { ...report, matches: feature.matches, standings, issues: [...report.issues, ...feature.issues, ...issues] };
   } finally {

@@ -177,8 +177,6 @@
 
 .matches-controls .matches-group-selector { flex: 0 1 auto; flex-wrap: wrap; border-radius: 16px; }
 .matches-controls .matches-group-selector button { flex: 1 0 auto; align-items: center; min-width: 0; min-height: 36px; }
-.matches-legacy-toggle { margin-bottom: 12px; padding: 6px 12px; min-height: 36px; border-radius: 20px; border: 1px solid var(--color-chip-border); background: var(--color-panel-bg); color: var(--color-text); cursor: pointer; font: inherit; font-size: 12px; }
-.matches-legacy-toggle[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-accent); }
 .matches-standings { overflow: hidden; border: 1px solid var(--color-text-muted); border-radius: 16px; background: var(--color-panel-bg); }
 .matches-standings__table { width: 100%; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums; }
 .matches-standings__table caption { padding: 15px 16px; text-align: left; background: var(--burgundy); color: var(--color-text); font-weight: 700; }

@@ -6,6 +6,7 @@ import { calculateStandings } from '../server/standings.js';
 import { createSnapshotHandler, createTournamentCache } from '../server/tournament-snapshot.js';
 import { validateMatches } from '../src/data/matches-contract.js';
 import { fixtureRanges } from './matches-test-fixtures.mjs';
+import { runValidation } from './validate-matches.mjs';
 
 const teamIds = ['A', 'B', 'C', 'D', 'E', 'F'];
 const teams = new Map(teamIds.map((id) => [id, { id, name: id }]));
@@ -182,6 +183,45 @@ test('Sheets feature range discovery uses one optional batch and preserves the c
   assert.equal(fallback.matches[0].scoreA,10);
   assert.ok(fallback.issues.some(({severity})=>severity==='feature-error'));
   assert.ok(fallback.issues.every(({severity})=>severity!=='error'));
+});
+
+test('workbook validation names the exact cell for missing and invalid badminton keys', async (t) => {
+  const missing = sheetMatch(match('BM-MISSING', 'badminton', 'A', 'B', 21, 14), 'FINAL', '', '');
+  const invalid = sheetMatch(match('BM-INVALID', 'badminton', 'A', 'B', 21, 14), 'FINAL', 'open', '');
+  const valid = sheetMatch(match('BM-VALID', 'badminton', 'A', 'B', 2, 0), 'FINAL', 'mixed-doubles', '');
+  const legacyStage = sheetMatch(match('BM-LEGACY-STAGE', 'badminton', 'A', 'B', 0, 0, 'UPCOMING'), 'Finals', 'mens-doubles', '');
+  const rows = [missing, [], invalid, valid, legacyStage];
+  const core = fixtureRanges([[['A', 'A'], ['B', 'B']], [], rows.map(row => row.slice(0, 11))]);
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let columnCount = 14;
+  globalThis.fetch = async (url) => {
+    const params = new URL(url).searchParams;
+    if (params.has('fields')) return Response.json({
+      properties: { timeZone: 'Europe/Berlin' },
+      sheets: [{ properties: { title: 'Matches', gridProperties: { columnCount } } }],
+    });
+    if (params.getAll('ranges').includes('Teams!A1:C')) return Response.json({ valueRanges: core });
+    return Response.json({ valueRanges: [{ range: 'Matches!A1:N1000', values: [[...columns, ...MATCH_EXTENSIONS], ...rows] }] });
+  };
+  const lines = [];
+  const run = () => runValidation({
+    env: { GOOGLE_SHEET_ID: 'fixture', GOOGLE_SERVICE_ACCOUNT_EMAIL: 'reader@example.com', GOOGLE_PRIVATE_KEY: 'fixture-key' },
+    authorize: () => 'fixture-token',
+    write: line => lines.push(line),
+  });
+  assert.equal(await run(), 0);
+  assert.deepEqual(lines.filter(line => line.includes('[badminton-competition-key]')).map(line => line.split(' [')[0]), [
+    'WARNING Matches!L2 (competition_key)', 'FEATURE-ERROR Matches!L4 (competition_key)',
+  ]);
+  const snapshot = await inspectSheetMatches({ sheetId: 'fixture', token: 'fixture-token', includeScoring: true });
+  assert.deepEqual(snapshot.matches.map(item => item.scoring?.competitionKey), [undefined, undefined, 'mixed-doubles', undefined]);
+  assert.equal(snapshot.matches[3].competitionKey, 'mens-doubles');
+  assert.equal(snapshot.matches[3].stage, 'Finals');
+  columnCount = 11;
+  lines.length = 0;
+  assert.equal(await run(), 0);
+  assert.match(lines.join('\n'), /WARNING Matches!L2 \(competition_key\)/);
 });
 
 test('canonical stages produce labels and ambiguous legacy stages are never inferred', () => {

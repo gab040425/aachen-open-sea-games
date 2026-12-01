@@ -63,12 +63,17 @@ try {
         await evaluate('document.querySelectorAll(".matches-day-selector button")[0].click()');
         await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
       }
-      await evaluate('document.querySelector(".matches-legacy-toggle").click()');
-      await waitFor('document.querySelector("[data-match-id=BD01]")');
+      assert.equal(await evaluate('document.querySelectorAll(".matches-sport-selector button").length'), 6);
+      assert.equal(await evaluate('document.body.textContent.includes("Unclassified badminton fixtures")'), false);
       for (const competition of [3, 4]) {
         await evaluate(`document.querySelectorAll('.matches-sport-selector button')[${competition}].click()`);
         await waitFor('document.querySelector(".matches-state")?.textContent.includes("coming soon")');
       }
+      await command('Page.navigate', { url: `${origin}matches/BD01` });
+      await waitFor('document.querySelector(".battle-page__scoreboard")');
+      await evaluate('document.querySelector(".battle-page__back").click()');
+      await waitFor('location.pathname === "/matches" && document.querySelectorAll(".matches-match-card").length === 10');
+      assert.equal(await evaluate('document.querySelector(".matches-sport-selector button[aria-pressed=true]").textContent'), 'Volleyball');
     });
     await check('Actual mock LIVE target centers after smooth scrolling without a tournament-date dependency', async () => {
       await command('Page.navigate', { url: `${origin}matches` });
@@ -239,7 +244,9 @@ try {
   fixture[1].scoring = { stageKey: 'FINAL', sets: [{ number: 1, scoreA: 25 }] };
   fixture[6].scoring = { stageKey: 'GROUP', sets: setScores };
   const additionalFixtures = [
-    { matchId: 'TEST-BM', sport: 'badminton', scoreA: 30, scoreB: 29, scoring: { stageKey: 'GROUP', sets: [{ number: 1, scoreA: 30, scoreB: 29 }] } },
+    { matchId: 'TEST-BM', sport: 'badminton', scoreA: 30, scoreB: 29, scoring: { competitionKey: 'mens-doubles', stageKey: 'GROUP', sets: [{ number: 1, scoreA: 30, scoreB: 29 }] } },
+    { matchId: 'TEST-BX', sport: 'badminton', competitionKey: 'mixed-doubles', scoring: undefined },
+    { matchId: 'TEST-BAD-KEY', sport: 'badminton', scoring: { competitionKey: 'open' } },
     { matchId: 'TEST-CH', sport: 'chess', scoreA: 2, scoreB: 2, scoring: { stageKey: 'C1_FINAL', officialWinnerId: 'b' } },
   ].map(match => ({ ...fixture[0], ...match }));
   await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify([...fixture, ...additionalFixtures])};localStorage.setItem('acop.matches.sport','volleyball');
@@ -393,6 +400,20 @@ try {
         id === 'TEST-CH' ? 'Winner: Another long test team name' : undefined);
     }
   });
+  await check('Badminton cards use only their official category and return to it from the Battle Page', async () => {
+    await command('Page.navigate', { url: `${origin}matches` });
+    await waitFor('document.querySelector(".matches-day-selector button")');
+    await evaluate('document.querySelector(".matches-day-selector button").click()');
+    for (const [index, id] of [[3, 'TEST-BM'], [4, 'TEST-BX']]) {
+      await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
+      await waitFor(`document.querySelector("[data-match-id=${id}]")`);
+      assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id]")].map(el => el.dataset.matchId)'), [id]);
+      await evaluate('document.querySelector(".matches-match-card").click()');
+      await waitFor(`location.pathname === "/matches/${id}" && document.querySelector(".battle-page__scoreboard")`);
+      await evaluate('document.querySelector(".battle-page__back").click()');
+      await waitFor(`document.querySelector("[data-match-id=${id}]")`);
+    }
+  });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });
     await command('Page.navigate', { url: `${origin}matches` });
@@ -401,7 +422,7 @@ try {
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Unable to load the schedule/);
     await evaluate('window.__ACOP_TEST_ERROR__ = false; document.querySelector(".matches-retry").click(); window.__advanceFeed(10001)');
     await waitFor('document.querySelectorAll(".matches-day-selector button").length === 2');
-    await evaluate('document.querySelectorAll(".matches-day-selector button")[0].click()');
+    await evaluate('document.querySelector(".matches-sport-selector button").click(); document.querySelector(".matches-day-selector button").click()');
     await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
   });
   }

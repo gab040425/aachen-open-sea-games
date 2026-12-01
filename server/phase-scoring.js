@@ -73,6 +73,7 @@ function badmintonKnockout({ scoreA, scoreB }) {
 export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIssue }) {
   const issues = [];
   const metadata = new Map();
+  const badmintonCategories = new Map();
   const matchesById = new Map(matches.map((match) => [match.matchId, match]));
   const knownTeams = new Set(teamIds);
   const groups = new Map();
@@ -144,8 +145,18 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       }
     });
     for (const [i, cells] of matchRows.slice(1).entries()) {
-      if (!Array.isArray(cells) || cells.slice(11, 14).every(blank)) continue;
+      if (!Array.isArray(cells)) continue;
       const match = matchesById.get(id(cells[0]));
+      const legacy = cells.slice(11, 14).every(blank);
+      const invalidBadmintonKey = match?.sport === 'badminton' && !competition(match.sport, text(cells[11]));
+      if (invalidBadmintonKey) {
+        issues.push({
+          tab: 'Matches', row: i + 2, cell: `L${i + 2}`, column: 'competition_key',
+          severity: legacy ? 'warning' : 'feature-error', rule: 'badminton-competition-key',
+          message: 'Enter the confirmed badminton category: mens-doubles or mixed-doubles.',
+        });
+      }
+      if (legacy) continue;
       if (!match || metadata.has(match.matchId) || cells.slice(11, 14).some((value, j) => !blank(value) && !validHeaders[j])) {
         globalIssue = true;
         issue('Matches', i + 2, 'extension-row', 'Check the match ID and optional column headers.');
@@ -160,7 +171,11 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       const group = groups.get(key);
       if (!competition(match.sport, division) || !stageAllowed(match.sport, division, stage)) {
         uncertainSports.add(match.sport);
-        issue('Matches', i + 2, 'classification', 'Enter a valid competition in L and exact stage identifier in G.');
+        if (!invalidBadmintonKey) {
+          issue('Matches', i + 2, 'classification', 'Enter a valid competition in L and exact stage identifier in G.');
+          // A valid category can filter the schedule even when stage-based scoring is unavailable.
+          if (match.sport === 'badminton') badmintonCategories.set(match.matchId, division);
+        }
         continue;
       }
       const validGroup = stage === 'GROUP' ? group && [match.teamA.id, match.teamB.id].every((team) => group.teamIds.includes(team)) : !groupId;
@@ -196,7 +211,8 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       if (match.status === 'FINISHED') for (const group of groups.values()) {
         if (group.sport === match.sport && [match.teamA.id, match.teamB.id].some((team) => group.teamIds.includes(team))) group.incomplete = true;
       }
-      return match;
+      const competitionKey = badmintonCategories.get(match.matchId);
+      return competitionKey ? { ...match, competitionKey } : match;
     }
     const { division, group, stage, winner, invalidWinner, row } = meta;
     const details = { competitionKey: division, stageKey: stage, ...(group && { groupId: group.groupId }) };

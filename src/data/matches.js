@@ -5,7 +5,6 @@ export { MATCH_SPORTS };
 export const SPORT_STORAGE_KEY = 'acop.matches.sport';
 export const validSport = (sport) => MATCH_SPORTS.some(({ id }) => id === sport) ? sport : 'volleyball';
 
-export const LEGACY_BADMINTON = 'badminton';
 const badmintonCompetitions = [
   { id: 'mens-doubles', sport: 'badminton', competitionKey: 'mens-doubles', name: "Badminton Men's Doubles" },
   { id: 'mixed-doubles', sport: 'badminton', competitionKey: 'mixed-doubles', name: 'Badminton Mixed Doubles' },
@@ -16,12 +15,12 @@ export const MATCH_COMPETITIONS = MATCH_SPORTS.flatMap(({ id, name }) => id === 
 
 export function matchCompetition(match) {
   if (match.sport !== 'badminton') return match.sport;
-  return badmintonCompetitions.find(({ competitionKey }) => competitionKey === match.scoring?.competitionKey)?.id
-    ?? LEGACY_BADMINTON;
+  const key = match.scoring?.competitionKey ?? match.competitionKey;
+  return badmintonCompetitions.find(({ competitionKey }) => competitionKey === key)?.id;
 }
 
 export function validCompetition(id) {
-  return id === LEGACY_BADMINTON || MATCH_COMPETITIONS.some(competition => competition.id === id) ? id : 'volleyball';
+  return MATCH_COMPETITIONS.some(competition => competition.id === id) ? id : 'volleyball';
 }
 
 export function defaultMatchDay(now = new Date()) {

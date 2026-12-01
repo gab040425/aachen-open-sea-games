@@ -3,7 +3,7 @@ import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
 import MatchesSync from '../../components/Matches/MatchesSync';
 import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, OfficialWinner, TeamLineup } from '../../components/Matches/MatchComponents';
-import { MATCH_SPORTS, findMatch, matchCompetition, matchTime } from '../../data/matches';
+import { MATCH_SPORTS, findMatch, matchCompetition, matchTime, validCompetition } from '../../data/matches';
 import './Matches.css';
 
 function CompletedSets({ match }) {
@@ -62,7 +62,7 @@ export default function BattlePage() {
   // Direct URLs use the same provider rather than relying on a prior card visit.
   const match = findMatch(matches, matchId);
   // Prefer original filters; direct entry falls back to the loaded match's filters.
-  const selection = state?.selection || (match ? { competition: matchCompetition(match), day: match.day } : undefined);
+  const selection = state?.selection || (match ? { competition: validCompetition(matchCompetition(match)), day: match.day } : undefined);
 
   // Keep the back link outside these branches so it remains available in every state.
   function renderMatch() {
