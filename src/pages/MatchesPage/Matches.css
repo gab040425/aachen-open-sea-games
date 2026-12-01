@@ -32,10 +32,6 @@
 .matches-match-card__score { display: grid; justify-self: center; gap: 6px; }
 .matches-team__name[data-result="winner"], .matches-score__value[data-result="winner"] { color: var(--color-accent); }
 .matches-team__name[data-result="loser"], .matches-score__value[data-result="loser"] { color: color-mix(in srgb, var(--color-text) 65%, var(--color-text-muted)); }
-.matches-match-card .matches-score__value { position: relative; }
-.matches-match-card .matches-score__value[data-result="winner"]::after { content: ""; position: absolute; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translateY(-50%); }
-.matches-match-card .matches-score__value:first-child::after { right: calc(100% + 3px); }
-.matches-match-card .matches-score__value:last-child::after { left: calc(100% + 3px); }
 .matches-match-card__meta { border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
 .matches-match-card__meta > span, .battle-page__metadata > span { display: flex; align-items: center; gap: 8px; }
 .matches-status { display: inline-block; justify-self: center; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 8px 10px; border-radius: 12px; color: var(--color-text); background: var(--color-chip-bg); border: 1px solid var(--color-chip-border); white-space: nowrap; }
