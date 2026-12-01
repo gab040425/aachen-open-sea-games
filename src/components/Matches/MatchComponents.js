@@ -43,38 +43,49 @@ export function MatchStatusBadge({ status }) {
   );
 }
 
-export function MatchScore({ match }) {
+export function matchWinner(match) {
+  const { status, scoreA, scoreB, scoring, teamA, teamB } = match;
+  if (status !== 'FINISHED' || ![scoreA, scoreB].every(score => Number.isFinite(score) && score >= 0)) return undefined;
+  return [teamA, teamB].find(team => team.id === scoring?.winnerId);
+}
+
+function teamResult(team, winner) {
+  if (winner) return team.id === winner.id ? 'winner' : 'loser';
+}
+
+export function MatchScore({ match, winner }) {
   // Nullish fallback preserves zero while distinguishing unknown scores.
   return (
     <span
       className="matches-score"
-      aria-label={`Score: ${match.scoreA ?? 'not available'} to ${match.scoreB ?? 'not available'}`}
+      aria-label={`Score: ${match.scoreA ?? 'not available'} to ${match.scoreB ?? 'not available'}${winner ? `. Winner: ${winner.name}` : ''}`}
     >
-      {match.scoreA ?? '–'} <span aria-hidden="true">–</span> {match.scoreB ?? '–'}
+      <span className="matches-score__value" data-result={teamResult(match.teamA, winner)}>{match.scoreA ?? '–'}</span>
+      {' '}<span aria-hidden="true">–</span>{' '}
+      <span className="matches-score__value" data-result={teamResult(match.teamB, winner)}>{match.scoreB ?? '–'}</span>
     </span>
   );
 }
 
-export function OfficialWinner({ match }) {
-  const { sport, status, scoring, scoreA, scoreB, teamA, teamB } = match;
-  if (status !== 'FINISHED' || !['futsal', 'chess'].includes(sport) ||
-      scoreA == null || scoreA !== scoreB || !scoring?.officialWinnerId) return null;
-
-  const winner = [teamA, teamB].find(team => team.id === scoring.officialWinnerId);
-  return winner ? <span className="matches-official-winner">Winner: {winner.name}</span> : null;
-}
-
-export function MatchTeam({ team }) {
+export function MatchTeam({ team, winner, showWinnerLabel = false }) {
   // Cards and scoreboards share markup; scoped parent CSS adapts the layout.
   return (
     <span className="matches-team">
       <TeamLogo team={team} />
-      <span>{team.name}</span>
+      <span className="matches-team__identity">
+        <span className="matches-team__name" data-result={teamResult(team, winner)}>{team.name}</span>
+        {showWinnerLabel && (
+          <span className="battle-page__winner-label" hidden={team.id !== winner?.id}>
+            <Icon name="trophy" />Winner
+          </span>
+        )}
+      </span>
     </span>
   );
 }
 
 export function MatchCard({ match, selection }) {
+  const winner = matchWinner(match);
   // The list item's data ID identifies the scroll target; state carries return filters.
   // Encode the ID so it stays within its intended route segment.
   return (
@@ -88,12 +99,11 @@ export function MatchCard({ match, selection }) {
           <strong>{match.matchId}</strong>
           <span>{match.stage}</span>
         </span>
-        <MatchTeam team={match.teamA} />
+        <MatchTeam team={match.teamA} winner={winner} />
         <span className="matches-match-card__score">
-          <MatchScore match={match} />
-          <OfficialWinner match={match} />
+          <MatchScore match={match} winner={winner} />
         </span>
-        <MatchTeam team={match.teamB} />
+        <MatchTeam team={match.teamB} winner={winner} />
         <span className="matches-match-card__meta">
           <span><Icon name="pin" />{match.court}</span>
           <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}</time></span>

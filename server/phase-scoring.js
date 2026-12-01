@@ -183,7 +183,7 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
         uncertainSports.add(match.sport);
         issue('Matches', i + 2, 'group-assignment', 'Register both teams in the group, or clear the group on knockout rows.');
       }
-      metadata.set(match.matchId, { division, group: validGroup ? group : undefined, stage, winner, invalidWinner: !blank(rawWinner) && !winner, row: i + 2 });
+      metadata.set(match.matchId, { division, group: validGroup ? group : undefined, validGroup, stage, winner, invalidWinner: !blank(rawWinner) && !winner, row: i + 2 });
     }
   }
 
@@ -214,7 +214,7 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       const competitionKey = badmintonCategories.get(match.matchId);
       return competitionKey ? { ...match, competitionKey } : match;
     }
-    const { division, group, stage, winner, invalidWinner, row } = meta;
+    const { division, group, validGroup, stage, winner, invalidWinner, row } = meta;
     const details = { competitionKey: division, stageKey: stage, ...(group && { groupId: group.groupId }) };
     const scoredBySet = setSports.includes(match.sport);
     const result = setResult(match, stage, setsByMatch.get(match.matchId));
@@ -254,6 +254,11 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       } else details.officialWinnerId = winner;
     }
     if (!invalid && complete && stage !== 'GROUP' && a != null && a === b && !details.officialWinnerId) details.winnerUnresolved = true;
+    // A legacy aggregate can remain visible even when the outcome cannot be verified.
+    if (complete && !invalid && validGroup && (!scoredBySet || stage === 'GROUP' || details.sets)) {
+      if (details.officialWinnerId) details.winnerId = details.officialWinnerId;
+      else if (a !== b) details.winnerId = a > b ? match.teamA.id : match.teamB.id;
+    }
     return {
       ...match,
       stage: stage === 'GROUP' && group ? `Group ${group.groupId}` : stageLabels.get(stage),

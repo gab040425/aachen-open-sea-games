@@ -2,7 +2,7 @@
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
 import MatchesSync from '../../components/Matches/MatchesSync';
-import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, OfficialWinner, TeamLineup } from '../../components/Matches/MatchComponents';
+import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, matchWinner, TeamLineup } from '../../components/Matches/MatchComponents';
 import { MATCH_SPORTS, findMatch, matchCompetition, matchTime, validCompetition } from '../../data/matches';
 import './Matches.css';
 
@@ -33,17 +33,17 @@ function CompletedSets({ match }) {
 }
 
 export function MatchScoreboard({ match }) {
+  const winner = matchWinner(match);
   return (
     <section className={`battle-page__scoreboard matches-match-card--${match.status.toLowerCase()}`} aria-label="Match scoreboard">
       <div className="battle-page__scores">
-        <MatchTeam team={match.teamA} />
+        <MatchTeam team={match.teamA} winner={winner} showWinnerLabel />
         <div className="battle-page__score-center">
           <MatchStatusBadge status={match.status} />
-          <MatchScore match={match} />
+          <MatchScore match={match} winner={winner} />
         </div>
-        <MatchTeam team={match.teamB} />
+        <MatchTeam team={match.teamB} winner={winner} showWinnerLabel />
       </div>
-      <OfficialWinner match={match} />
       <CompletedSets match={match} />
       <div className="battle-page__metadata">
         <span><Icon name="pin" />{match.court}</span>

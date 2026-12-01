@@ -48,6 +48,7 @@ test('volleyball draws, finals and derived point difference; badminton categorie
       ...finished('mixed', [[26, 26]])],
   });
   assert.deepEqual(result.matches.map(({ scoreA, scoreB }) => [scoreA, scoreB]), [[1, 1], [3, 2], [30, 24], [2, 1], [26, 26]]);
+  assert.deepEqual(result.matches.map(({ scoring }) => scoring.winnerId), [undefined, 'A', 'A', 'A', undefined]);
   assert.ok(result.issues.some(({ rule }) => rule === 'legacy-score-conflict'));
   assert.equal(result.issues.filter(({ severity }) => severity === 'feature-error').length, 0);
   assert.equal(result.standings.find(({ sport }) => sport === 'volleyball').rows[0].points, 1);
@@ -95,6 +96,27 @@ test('chess board totals, official tied knockout winner, and invalid winner isol
   assert.equal(result.matches[4].scoring.winnerUnresolved,true);
   assert.equal(result.matches[5].scoring.officialWinnerId,undefined);
   assert.equal(result.matches[6].scoring.officialWinnerId,'A');
+  assert.deepEqual(result.matches.map(({ scoring }) => scoring.winnerId), ['A', 'C', undefined, 'C', undefined, 'A', 'A']);
+});
+
+test('winner metadata excludes unfinished, incomplete, unclassified and invalid results', () => {
+  const unavailable = [
+    ...['UPCOMING', 'LIVE', 'POSTPONED', 'CANCELLED'].map(status => match(status, 'futsal', 'A', 'B', 1, 0, status)),
+    match('missing', 'futsal', 'A', 'B', 1, null),
+    match('bad-fallback', 'volleyball', 'A', 'B', 15, 10),
+    match('partial', 'volleyball', 'A', 'B', 2, 0),
+    match('no-breakdown', 'volleyball', 'A', 'B', 3, 0),
+    match('legacy', 'futsal', 'A', 'B', 3, 2),
+  ];
+  const rows = unavailable.map(m => sheetMatch(m, 'FINAL', 'open', ''));
+  rows[5] = sheetMatch(unavailable[5]);
+  rows[8] = sheetMatch(unavailable[8], 'Finals', '', '');
+  const result = process(unavailable, rows, {
+    groups: group('volleyball'),
+    sets: [['partial', 1, 20, 15]],
+  });
+  assert.ok(result.matches.every(m => !m.scoring?.winnerId));
+  assert.equal(result.matches[6].scoreA, 2);
 });
 
 test('unresolved multi-team ties require exact organizer order; pending matches never count', () => {

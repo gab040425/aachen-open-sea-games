@@ -30,8 +30,12 @@
 .matches-team-logo--fallback { color: var(--color-text-muted); }
 .matches-score { display: inline-block; width: max-content; min-width: calc(7ch + 24px); justify-self: center; text-align: center; white-space: nowrap; padding: 6px 12px; border: 1px solid var(--color-text-muted); border-radius: 10px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--color-panel-bg); }
 .matches-match-card__score { display: grid; justify-self: center; gap: 6px; }
-.matches-official-winner { color: var(--color-accent); font-size: 13px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
-.matches-match-card__score .matches-official-winner { width: 0; min-width: 100%; font-size: 11px; }
+.matches-team__name[data-result="winner"], .matches-score__value[data-result="winner"] { color: var(--color-accent); }
+.matches-team__name[data-result="loser"], .matches-score__value[data-result="loser"] { color: color-mix(in srgb, var(--color-text) 65%, var(--color-text-muted)); }
+.matches-match-card .matches-score__value { position: relative; }
+.matches-match-card .matches-score__value[data-result="winner"]::after { content: ""; position: absolute; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translateY(-50%); }
+.matches-match-card .matches-score__value:first-child::after { right: calc(100% + 3px); }
+.matches-match-card .matches-score__value:last-child::after { left: calc(100% + 3px); }
 .matches-match-card__meta { border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
 .matches-match-card__meta > span, .battle-page__metadata > span { display: flex; align-items: center; gap: 8px; }
 .matches-status { display: inline-block; justify-self: center; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 8px 10px; border-radius: 12px; color: var(--color-text); background: var(--color-chip-bg); border: 1px solid var(--color-chip-border); white-space: nowrap; }
@@ -59,7 +63,9 @@
 .battle-page__scores .matches-team-logo { width: 72px; height: 72px; }
 .battle-page__score-center { display: flex; align-items: center; flex-direction: column; gap: 16px; }
 .battle-page__score-center .matches-score { font-family: var(--font-heading); font-size: clamp(32px, 5vw, 60px); padding: 8px 28px; }
-.battle-page__scoreboard > .matches-official-winner { display: block; margin: -16px 0 24px; }
+.battle-page__winner-label { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 3px; color: var(--color-accent); font: 700 10px/14px var(--font-body); text-transform: uppercase; }
+.battle-page__winner-label[hidden] { visibility: hidden; }
+.battle-page__winner-label .icon { width: 12px; height: 12px; }
 .battle-page__sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; list-style: none; margin: -12px 0 24px; padding: 0; }
 .battle-page__set { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid var(--color-chip-border); border-radius: 8px; background: var(--color-chip-bg); text-align: center; font-size: 12px; }
 .battle-page__set-score { display: flex; align-items: center; gap: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }

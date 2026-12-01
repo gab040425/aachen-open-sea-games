@@ -330,12 +330,21 @@ try {
   const setScores = [{ number: 1, scoreA: 20, scoreB: 17 }, { number: 2, scoreA: 18, scoreB: 20 }];
   Object.assign(fixture[0], { scoreA: 1, scoreB: 1, scoring: { stageKey: 'GROUP', sets: setScores } });
   fixture[1].scoring = { stageKey: 'FINAL', sets: [{ number: 1, scoreA: 25 }] };
+  Object.assign(fixture[2], { scoreA: 0, scoreB: 2, scoring: {
+    stageKey: 'SEMIFINAL', winnerId: 'b', sets: [{ number: 1, scoreA: 18, scoreB: 20 }, { number: 2, scoreA: 17, scoreB: 20 }],
+  } });
   fixture[6].scoring = { stageKey: 'GROUP', sets: setScores };
   const additionalFixtures = [
-    { matchId: 'TEST-BM', sport: 'badminton', scoreA: 30, scoreB: 29, scoring: { competitionKey: 'mens-doubles', stageKey: 'GROUP', sets: [{ number: 1, scoreA: 30, scoreB: 29 }] } },
-    { matchId: 'TEST-BX', sport: 'badminton', competitionKey: 'mixed-doubles', scoring: undefined },
+    { matchId: 'TEST-BM', sport: 'badminton', scoreA: 30, scoreB: 29, scoring: { competitionKey: 'mens-doubles', stageKey: 'GROUP', winnerId: 'a', sets: [{ number: 1, scoreA: 30, scoreB: 29 }] } },
+    { matchId: 'TEST-BX', sport: 'badminton', scoreA: 2, scoreB: 0, scoring: {
+      competitionKey: 'mixed-doubles', stageKey: 'FINAL', winnerId: 'a', sets: [{ number: 1, scoreA: 21, scoreB: 17 }, { number: 2, scoreA: 21, scoreB: 19 }],
+    } },
     { matchId: 'TEST-BAD-KEY', sport: 'badminton', scoring: { competitionKey: 'open' } },
-    { matchId: 'TEST-CH', sport: 'chess', scoreA: 2, scoreB: 2, scoring: { stageKey: 'C1_FINAL', officialWinnerId: 'b' } },
+    { matchId: 'TEST-CH', sport: 'chess', scoreA: 2, scoreB: 2, scoring: { stageKey: 'C1_FINAL', officialWinnerId: 'b', winnerId: 'b' } },
+    { matchId: 'TEST-F', sport: 'futsal', scoreA: 2, scoreB: 2, scoring: { stageKey: 'FINAL', officialWinnerId: 'a', winnerId: 'a' } },
+    ...['UPCOMING', 'LIVE', 'POSTPONED', 'CANCELLED'].map(status => ({
+      matchId: 'TEST-' + status, sport: 'futsal', status, scoreA: 2, scoreB: 1, scoring: { winnerId: 'a' },
+    })),
   ].map(match => ({ ...fixture[0], ...match }));
   await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify([...fixture, ...additionalFixtures])};localStorage.setItem('acop.matches.sport','volleyball');
     const update = sessionStorage.getItem('acop.fixtureUpdate');
@@ -471,21 +480,28 @@ try {
     await waitFor('document.querySelector(".matches-status--finished")');
     assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 9 to 1');
   });
-  await check('Completed sets and official winners render only where applicable', async () => {
-    for (const [id, sets, winners, score] of [
+  await check('Completed sets and match winners render only where applicable', async () => {
+    for (const [id, sets, winners, score, winningSide] of [
       ['TEST00', 2, 2, 'Score: 1 to 1'],
       ['TEST01', 0, 0, 'Score: 0 to 1'],
+      ['TEST02', 2, 2, 'Score: 0 to 2', 1],
       ['TEST06', 0, 0, 'Score: 0 to 1'],
-      ['TEST-BM', 0, 0, 'Score: 30 to 29'],
-      ['TEST-CH', 0, 0, 'Score: 2 to 2'],
+      ['TEST-BM', 0, 0, 'Score: 30 to 29', 0],
+      ['TEST-BX', 2, 2, 'Score: 2 to 0', 0],
+      ['TEST-CH', 0, 0, 'Score: 2 to 2', 1],
+      ['TEST-F', 0, 0, 'Score: 2 to 2', 0],
+      ...['UPCOMING', 'LIVE', 'POSTPONED', 'CANCELLED'].map(status => ['TEST-' + status, 0, 0, 'Score: 2 to 1']),
     ]) {
       await command('Page.navigate', { url: `${origin}matches/${id}` });
       await waitFor(`document.querySelector(".battle-page__header")?.textContent.includes("Match ${id}")`);
-      assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), score);
+      assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label").split(". Winner:")[0]'), score);
       assert.equal(await evaluate('document.querySelectorAll(".battle-page__set").length'), sets);
       assert.equal(await evaluate('document.querySelectorAll(".battle-page__set-winner").length'), winners);
-      assert.equal(await evaluate('document.querySelector(".matches-official-winner")?.textContent'),
-        id === 'TEST-CH' ? 'Winner: Another long test team name' : undefined);
+      for (const selector of ['.matches-team__name', '.matches-score__value']) {
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(node => node.dataset.result ?? null)`),
+          winningSide === undefined ? [null, null] : winningSide === 0 ? ['winner', 'loser'] : ['loser', 'winner']);
+      }
+      assert.equal(await evaluate('document.querySelectorAll(".battle-page__winner-label:not([hidden])").length'), winningSide === undefined ? 0 : 1);
     }
   });
   await check('Badminton cards use only their official category and return to it from the Battle Page', async () => {
@@ -496,11 +512,39 @@ try {
       await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
       await waitFor(`document.querySelector("[data-match-id=${id}]")`);
       assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id]")].map(el => el.dataset.matchId)'), [id]);
+      assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-match-card .matches-score__value")].map(el => el.dataset.result)'), ['winner', 'loser']);
       await evaluate('document.querySelector(".matches-match-card").click()');
       await waitFor(`location.pathname === "/matches/${id}" && document.querySelector(".battle-page__scoreboard")`);
       await evaluate('document.querySelector(".battle-page__back").click()');
       await waitFor(`document.querySelector("[data-match-id=${id}]")`);
     }
+  });
+  await check('Scheduled refresh adds an official winner without remounting or resizing the card or scoreboard', async () => {
+    await command('Page.navigate', { url: `${origin}matches` });
+    await waitFor('document.querySelector(".matches-day-selector button")');
+    await evaluate('document.querySelectorAll(".matches-sport-selector button")[5].click(); document.querySelector(".matches-day-selector button").click()');
+    await waitFor('document.querySelector("[data-match-id=TEST-CH] .matches-score__value[data-result=winner]")');
+    for (const width of [1280, 390, 320]) {
+      await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+    }
+    await evaluate(`window.__card = document.querySelector("[data-match-id=TEST-CH] a");
+      window.__cardHeight = window.__card.offsetHeight;
+      window.__chess = window.__ACOP_TEST_MATCHES__.find(m => m.matchId === "TEST-CH");
+      window.__chess.scoring = { stageKey: "C1_FINAL", winnerUnresolved: true };
+      window.__advanceFeed(61000)`);
+    await waitFor('!window.__card.querySelector("[data-result]")');
+    assert.ok(await evaluate('window.__card === document.querySelector("[data-match-id=TEST-CH] a") && window.__card.offsetHeight === window.__cardHeight'));
+    await evaluate('window.__card.click()');
+    await waitFor('document.querySelector(".battle-page__scoreboard")');
+    await evaluate(`window.__board = document.querySelector(".battle-page__scoreboard");
+      window.__boardHeight = window.__board.offsetHeight;
+      window.__chess.scoring = { stageKey: "C1_FINAL", officialWinnerId: "a", winnerId: "a" };
+      window.__advanceFeed(61000)`);
+    await waitFor('document.querySelector(".battle-page__winner-label:not([hidden])")');
+    assert.ok(await evaluate('window.__board === document.querySelector(".battle-page__scoreboard") && window.__board.offsetHeight === window.__boardHeight'));
+    assert.match(await evaluate('window.__board.querySelector(".matches-score").getAttribute("aria-label")'), /Score: 2 to 2\. Winner: Very long/);
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
   });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });
