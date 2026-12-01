@@ -3,10 +3,11 @@ export const MATCHES_MAX_AGE_MS = 15 * 60_000;
 const RETRY_BACKOFF_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 25_000;
 
-export const INITIAL_MATCHES_STATE = {
-  matches: [], loading: true, error: null, refreshing: false, refreshError: null,
+export const INITIAL_FEED_STATE = {
+  loading: true, error: null, refreshing: false, refreshError: null,
   updatedAt: null, cache: null, serverStale: false, locallyStale: false, expired: false,
 };
+export const INITIAL_MATCHES_STATE = { ...INITIAL_FEED_STATE, matches: [] };
 
 export function createMatchesStore(provider, {
   now = Date.now,
@@ -16,8 +17,10 @@ export function createMatchesStore(provider, {
   network = globalThis.window,
   intervalMs = MATCHES_REFRESH_INTERVAL_MS,
   maxAgeMs = MATCHES_MAX_AGE_MS,
+  dataKey = 'matches',
+  initialState = INITIAL_MATCHES_STATE,
 } = {}) {
-  let state = INITIAL_MATCHES_STATE;
+  let state = initialState;
   let snapshot;
   let pending;
   let completedAt;
@@ -84,20 +87,22 @@ export function createMatchesStore(provider, {
     });
     request.task = Promise.race([retrieval, aborted]).then((result) => {
       if (pending !== request) return;
-      const data = Array.isArray(result) ? { matches: result } : result;
-      if (!Array.isArray(data?.matches)) throw new Error('Invalid matches snapshot');
+      const data = Array.isArray(result) ? { [dataKey]: result } : result;
+      if (data?.[dataKey] == null || (dataKey === 'matches' && !Array.isArray(data.matches))) {
+        throw new Error('Invalid tournament snapshot');
+      }
       const stamp = Number.isFinite(data.updatedAt) && data.updatedAt <= now() + intervalMs
         ? data.updatedAt : null;
       // A regional CDN may replay an older snapshot after a newer one was accepted.
       if (stamp !== null && snapshot?.updatedAt != null && stamp < snapshot.updatedAt) return;
       snapshot = {
-        matches: data.matches,
+        data: data[dataKey],
         updatedAt: stamp ?? snapshot?.updatedAt ?? null,
         ageBase: stamp ?? snapshot?.ageBase ?? now(),
         mock: data.mock === true,
       };
       publish({
-        matches: snapshot.matches, updatedAt: snapshot.updatedAt,
+        [dataKey]: snapshot.data, updatedAt: snapshot.updatedAt,
         cache: data.cache ?? null, serverStale: data.serverStale === true,
         loading: false, error: null, refreshError: null,
       });

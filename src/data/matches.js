@@ -3,8 +3,26 @@ import { isMatchTimestamp, MATCH_SPORTS, validateMatches } from './matches-contr
 export { MATCH_SPORTS };
 // Store the stable sport ID rather than a display label that may change.
 export const SPORT_STORAGE_KEY = 'acop.matches.sport';
-// Stored values may be missing or outdated; always fall back to a supported sport.
 export const validSport = (sport) => MATCH_SPORTS.some(({ id }) => id === sport) ? sport : 'volleyball';
+
+export const LEGACY_BADMINTON = 'badminton';
+const badmintonCompetitions = [
+  { id: 'mens-doubles', sport: 'badminton', competitionKey: 'mens-doubles', name: "Badminton Men's Doubles" },
+  { id: 'mixed-doubles', sport: 'badminton', competitionKey: 'mixed-doubles', name: 'Badminton Mixed Doubles' },
+];
+export const MATCH_COMPETITIONS = MATCH_SPORTS.flatMap(({ id, name }) => id === 'badminton'
+  ? badmintonCompetitions
+  : [{ id, sport: id, competitionKey: 'open', name }]);
+
+export function matchCompetition(match) {
+  if (match.sport !== 'badminton') return match.sport;
+  return badmintonCompetitions.find(({ competitionKey }) => competitionKey === match.scoring?.competitionKey)?.id
+    ?? LEGACY_BADMINTON;
+}
+
+export function validCompetition(id) {
+  return id === LEGACY_BADMINTON || MATCH_COMPETITIONS.some(competition => competition.id === id) ? id : 'volleyball';
+}
 
 export function defaultMatchDay(now = new Date()) {
   // Use the event's calendar date, regardless of the visitor's device timezone.
@@ -56,14 +74,18 @@ export async function getMatchesSnapshot({ signal } = {}) {
     return { matches: mockMatches, mock: true };
   }
 
-  const response = await fetch('/api/matches', { signal });
+  return fetchSnapshot('/api/matches', 'matches', validateMatches, signal);
+}
+
+export async function fetchSnapshot(endpoint, key, validate, signal) {
+  const response = await fetch(endpoint, { signal });
   if (!response.ok) throw new Error(`Matches request failed: ${response.status}`);
   const body = await response.json();
   signal?.throwIfAborted();
   const updatedAt = response.headers.get('X-Matches-Data-Updated-At');
   const cache = response.headers.get('X-Matches-Cache');
   return {
-    matches: validateMatches(body),
+    [key]: validate(body),
     updatedAt: isMatchTimestamp(updatedAt) ? Date.parse(updatedAt) : null,
     cache: ['HIT', 'MISS', 'REFRESH', 'STALE'].includes(cache) ? cache : null,
     serverStale: response.headers.get('X-Matches-Stale')?.trim().toLowerCase() === 'true' || cache === 'STALE',

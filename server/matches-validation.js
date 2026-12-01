@@ -1,6 +1,8 @@
 ﻿import { isMatchScore, isMatchTimestamp, MATCH_SPORTS, MATCH_STATUSES, tournamentDay } from '../src/data/matches-contract.js';
 
 export const SHEETS_TIMEZONE = 'Europe/Berlin';
+// IANA tzdb links Arctic/Longyearbyen to Europe/Berlin, including DST rules.
+const SHEETS_TIMEZONE_ALIAS = 'Arctic/Longyearbyen';
 export const MATCH_SHEET_SCHEMA = {
   Teams: ['team_id', 'name', 'logo'],
   Players: ['team_id', 'id', 'name', 'captain'],
@@ -14,7 +16,7 @@ const blank = (value) => value == null || (typeof value === 'string' && !value.t
 const scalar = (value) => value == null || ['string', 'number', 'boolean'].includes(typeof value);
 const sports = MATCH_SPORTS.map(({ id }) => id);
 const expectedCells = {
-  timezone: ['Europe/Berlin', 'string'],
+  timezone: ['Europe/Berlin or its Arctic/Longyearbyen alias', 'string'],
   ranges: ['Three ranges in Teams, Players, Matches order', 'array'],
   rows: ['A list of spreadsheet rows', 'array'],
   'row-shape': ['Ordinary cell values', 'string, number, boolean or blank'],
@@ -84,6 +86,7 @@ function safeLogo(value) {
 }
 
 export function validateWorkbook({ timezone, valueRanges }) {
+  const canonicalTimezone = [SHEETS_TIMEZONE, SHEETS_TIMEZONE_ALIAS].includes(timezone) ? SHEETS_TIMEZONE : null;
   const issues = [];
   const matches = [];
   const counts = { teams: 0, players: 0, matches: 0 };
@@ -99,7 +102,7 @@ export function validateWorkbook({ timezone, valueRanges }) {
       }),
     });
   }
-  if (timezone !== SHEETS_TIMEZONE) {
+  if (!canonicalTimezone) {
     issue('error', 'Workbook', null, null, 'timezone', 'Set the workbook timezone to Europe/Berlin before publishing.', timezone);
   }
   const schema = Object.entries(MATCH_SHEET_SCHEMA);
@@ -246,5 +249,6 @@ export function validateWorkbook({ timezone, valueRanges }) {
     });
   }
 
-  return { issues, matches, counts, timezoneValid: timezone === SHEETS_TIMEZONE };
+  const publicTeams = new Map([...teams].map(([id, { name, logo }]) => [id, { id, name, ...(logo && { logo }) }]));
+  return { issues, matches, teams: publicTeams, counts, timezoneValid: canonicalTimezone !== null, timezone: canonicalTimezone };
 }

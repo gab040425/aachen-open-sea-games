@@ -1,0 +1,228 @@
+﻿import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { inspectSheetMatches } from '../server/matches-sheets.js';
+import { parsePhaseData, PHASE_TABS, MATCH_EXTENSIONS } from '../server/phase-scoring.js';
+import { calculateStandings } from '../server/standings.js';
+import { createSnapshotHandler, createTournamentCache } from '../server/tournament-snapshot.js';
+import { validateMatches } from '../src/data/matches-contract.js';
+import { fixtureRanges } from './matches-test-fixtures.mjs';
+
+const teamIds = ['A', 'B', 'C', 'D', 'E', 'F'];
+const teams = new Map(teamIds.map((id) => [id, { id, name: id }]));
+const match = (matchId, sport, a, b, scoreA, scoreB, status = 'FINISHED') => ({
+  matchId, sport, teamA: teams.get(a), teamB: teams.get(b), day: 1, scheduledAt: '2026-12-05T10:00:00+01:00',
+  stage: 'Fixture', court: 'Court', scoreA, scoreB, status,
+});
+const columns = ['match_id', 'sport', 'teamA_id', 'teamB_id', 'day', 'scheduled_at', 'stage', 'court', 'score_A', 'score_B', 'status'];
+function sheetMatch(m, stage = 'GROUP', division = 'open', group = 'A', winner = '') {
+  return [m.matchId, m.sport, m.teamA.id, m.teamB.id, m.day, m.scheduledAt, stage, m.court, m.scoreA, m.scoreB, m.status, division, group, winner];
+}
+const group = (sport, division = 'open', ids = teamIds) => ids.map((id) => [sport, division, 'A', id]);
+function process(matches, rows, { groups = [], sets = [], ties = [] } = {}) {
+  const phase = parsePhaseData({
+    matches, teamIds,
+    matchRows: [[...columns, ...MATCH_EXTENSIONS], ...rows],
+    tabs: { Groups: [PHASE_TABS.Groups, ...groups], MatchSets: [PHASE_TABS.MatchSets, ...sets], StandingTieBreaks: [PHASE_TABS.StandingTieBreaks, ...ties] },
+  });
+  const result = calculateStandings(phase, teams);
+  return { ...phase, standings: result.standings.groups, issues: [...phase.issues, ...result.issues] };
+}
+
+test('volleyball draws, finals and derived point difference; badminton categories and score units', () => {
+  const vb = match('vb', 'volleyball', 'A', 'B', null, null);
+  const vbFinal = match('vb-final', 'volleyball', 'A', 'B', null, null);
+  const bd = match('bd', 'badminton', 'A', 'B', 99, 99);
+  const bdFinal = match('bd-final', 'badminton', 'A', 'B', null, null);
+  const mixed = match('mixed', 'badminton', 'A', 'C', null, null);
+  const finished = (id, scores) => scores.map(([a, b], i) => [id, i + 1, a, b]);
+  const result = process([vb, vbFinal, bd, bdFinal, mixed], [
+    sheetMatch(vb), sheetMatch(vbFinal, 'FINAL', 'open', ''),
+    sheetMatch(bd, 'GROUP', 'mens-doubles'), sheetMatch(bdFinal, 'QUARTERFINAL', 'mens-doubles', ''),
+    sheetMatch(mixed, 'GROUP', 'mixed-doubles'),
+  ], {
+    groups: [...group('volleyball'), ...group('badminton', 'mens-doubles'), ...group('badminton', 'mixed-doubles')],
+    sets: [...finished('vb', [[15, 11], [12, 15]]),
+      ...finished('vb-final', [[20, 12], [12, 20], [20, 12], [10, 20], [15, 12]]),
+      ...finished('bd', [[30, 24]]), ...finished('bd-final', [[30, 29], [18, 21], [23, 21]]),
+      ...finished('mixed', [[26, 26]])],
+  });
+  assert.deepEqual(result.matches.map(({ scoreA, scoreB }) => [scoreA, scoreB]), [[1, 1], [3, 2], [30, 24], [2, 1], [26, 26]]);
+  assert.ok(result.issues.some(({ rule }) => rule === 'legacy-score-conflict'));
+  assert.equal(result.issues.filter(({ severity }) => severity === 'feature-error').length, 0);
+  assert.equal(result.standings.find(({ sport }) => sport === 'volleyball').rows[0].points, 1);
+  assert.equal([...result.groups.values()].find(({ sport }) => sport === 'volleyball').games[0].pointDifference, 1);
+  for (const [division, points] of [['mens-doubles', 3], ['mixed-doubles', 1]]) {
+    const table = result.standings.find(({ competitionKey }) => competitionKey === division);
+    assert.equal(table.rows[0].points, points);
+    assert.ok(table.rows.some(({ played }) => played === 0));
+    assert.ok(table.rows.every(({ qualification }) => !qualification.confirmed));
+  }
+  validateMatches(result.matches);
+});
+
+test('basketball point difference and futsal head-to-head, goal difference and goals scored', () => {
+  const basket = [match('b1','basketball','A','C',10,1),match('b2','basketball','B','D',12,10)];
+  const table = process(basket, basket.map((m) => sheetMatch(m)), { groups: group('basketball') }).standings[0];
+  assert.deepEqual(table.rows.slice(0,2).map(({ team, points }) => [team.id, points]), [['A',1],['B',1]]);
+  assert.ok(!('draws' in table.rows[0]) && !('difference' in table.rows[0]));
+  const futsal = [match('f1','futsal','A','B',1,0),match('f2','futsal','B','C',8,0)];
+  assert.deepEqual(process(futsal, futsal.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows.slice(0,2).map(({team})=>team.id),['A','B']);
+  const drawn = [match('f3','futsal','A','B',0,0),match('f4','futsal','A','C',3,2),match('f5','futsal','B','D',2,1)];
+  assert.deepEqual(process(drawn, drawn.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows.slice(0,2).map(({team})=>team.id),['A','B']);
+  drawn[1].scoreB = 3;
+  assert.equal(process(drawn, drawn.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows[0].team.id,'B');
+});
+
+test('chess board totals, official tied knockout winner, and invalid winner isolation', () => {
+  const games = [
+    match('c1','chess','A','B',2.5,1.5), match('c2','chess','C','D',4,0),
+    match('c3','chess','E','F',1.25,2.75), match('c4','chess','A','C',2,2),
+    match('c5','chess','A','C',2,2), match('c6','chess','A','C',3,1),
+    match('f','futsal','A','C',2,2),
+  ];
+  const result = process(games, [
+    ...games.slice(0,3).map((m)=>sheetMatch(m)), sheetMatch(games[3],'C1_FINAL','open','','C'),
+    sheetMatch(games[4],'SEMIFINAL','open','','X'), sheetMatch(games[5],'FINAL','open','','C'),
+    sheetMatch(games[6],'FINAL','open','','A'),
+  ], {groups:group('chess')});
+  assert.equal(result.standings[0].rows[0].team.id,'C');
+  assert.equal(result.standings[0].rows[0].points,2);
+  assert.equal(result.standings[0].incomplete,true);
+  assert.ok(result.issues.some(({rule})=>rule==='completed-result'));
+  assert.equal(result.issues.filter(({rule})=>rule==='official-winner').length,2);
+  assert.deepEqual([result.matches[3].scoreA,result.matches[3].scoreB,result.matches[3].scoring.officialWinnerId],[2,2,'C']);
+  assert.equal(result.matches[4].scoring.winnerUnresolved,true);
+  assert.equal(result.matches[5].scoring.officialWinnerId,undefined);
+  assert.equal(result.matches[6].scoring.officialWinnerId,'A');
+});
+
+test('unresolved multi-team ties require exact organizer order; pending matches never count', () => {
+  const games = [match('a','futsal','A','B',1,0),match('b','futsal','B','C',1,0),match('c','futsal','C','A',1,0),match('d','futsal','A','B',8,1,'LIVE')];
+  const rows = games.map((m)=>sheetMatch(m));
+  const options = {groups:group('futsal','open',['A','B','C','D'])};
+  const unresolved = process(games,rows,options).standings[0].rows;
+  assert.deepEqual(unresolved.map(({rank,played})=>[rank,played]),[[1,2],[1,2],[1,2],[4,0]]);
+  assert.equal(unresolved[0].qualification.position,null);
+  const ties = ['C','A','B'].map((id,i)=>['futsal','open','A','tie',id,i+1]);
+  assert.equal(process(games,rows,{...options,ties:ties.slice(0,2)}).standings[0].rows[0].rank,1);
+  const resolved = process(games,rows,{...options,ties}).standings[0].rows;
+  assert.deepEqual(resolved.slice(0,3).map(({team,rank})=>[team.id,rank]),[['C',1],['A',2],['B',3]]);
+});
+
+test('legacy and partial workbooks remain readable; optional errors cannot replace core scores', () => {
+  const m = match('a','volleyball','A','B',2,0);
+  const legacy = parsePhaseData({matches:[m],teamIds});
+  assert.deepEqual(legacy.matches,[m]);
+  const result=process([m],[sheetMatch(m)],{groups:group('volleyball'),sets:[['a',1,15,12],['a',1,15,8]]});
+  assert.equal(result.matches[0].scoreA,2);
+  assert.equal(result.standings[0].incomplete,true);
+  assert.equal(result.standings[0].rows[0].played,0);
+  const partial=process([m],[sheetMatch(m)],{sets:[['a',1,15,9],['a',2,10,15]]});
+  assert.deepEqual([partial.matches[0].scoreA,partial.matches[0].scoreB],[1,1]);
+  assert.ok(partial.issues.some(({rule})=>rule==='group-assignment'));
+});
+
+test('both endpoints share a validated cached payload and retain it on failure', async () => {
+  let now=0;
+  let loads=0;
+  let fail=false;
+  const m=match('a','basketball','A','B',10,5);
+  const load=async()=>{loads++;if(fail)throw new Error('test');return {matches:[m],standings:{groups:[{sport:'basketball'}]}};};
+  const snapshot=createTournamentCache({env:{GOOGLE_SHEET_ID:'fixture',GOOGLE_SERVICE_ACCOUNT_EMAIL:'fixture',GOOGLE_PRIVATE_KEY:'fixture'},authorize:async()=> 'token',loadMatches:load,cacheOptions:{now:()=>now}});
+  const request=async(field)=>{
+    const headers=new Map();
+    const res={setHeader:(key,value)=>headers.set(key,value),end:(body)=>{res.body=JSON.parse(body);}};
+    await createSnapshotHandler(snapshot,field)({method:'GET'},res);
+    return {body:res.body,state:headers.get('X-Matches-Cache')};
+  };
+  const [schedule, standings] = await Promise.all([request('matches'),request('standings')]);
+  assert.ok(Array.isArray(schedule.body));assert.equal(standings.body.groups.length,1);assert.equal(loads,1);
+  now=60_000;fail=true;
+  assert.equal((await request('standings')).state,'STALE');
+  assert.equal((await request('matches')).state,'STALE');
+  assert.equal(loads,2);
+  now=120_000;fail=false;
+  assert.equal((await request('matches')).state,'REFRESH');
+  assert.equal(loads,3);
+});
+
+test('Sheets feature range discovery uses one optional batch and preserves the core snapshot on malformed optional responses', async(t)=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original;});
+  const m=match('a','basketball','A','B',10,5);
+  const raw=sheetMatch(m);
+  const core=fixtureRanges([[['A','A'],['B','B']],[],[raw.slice(0,11)]]);
+  const args={sheetId:'fixture',token:'token',includeScoring:true};
+  let metadataSheets=[];
+  let optionalCalls=0;
+  let malformed=false;
+  globalThis.fetch=async(url)=>{
+    const params=new URL(url).searchParams;
+    if(params.has('fields'))return Response.json({properties:{timeZone:'Europe/Berlin'},sheets:metadataSheets});
+    const ranges=params.getAll('ranges');
+    if(ranges.includes('Teams!A1:C'))return Response.json({valueRanges:core});
+    optionalCalls++;
+    assert.deepEqual(ranges,['Groups!A1:D','MatchSets!A1:D','Matches!A1:N']);
+    return Response.json({valueRanges:malformed?[]:[
+      {range:'Groups!A1:D1000',values:[PHASE_TABS.Groups,...group('basketball','open',['A','B'])]},
+      {range:'MatchSets!A1:D1000',values:[['match_id','set_number','score_A','score_B']]},
+      {range:'Matches!A1:N1000',values:[[...columns,...MATCH_EXTENSIONS],raw]},
+    ]});
+  };
+  const legacy=await inspectSheetMatches(args);
+  assert.equal(legacy.matches[0].scoring,undefined);
+  assert.deepEqual(legacy.standings.groups,[]);
+  assert.equal(optionalCalls,0);
+  metadataSheets=[{properties:{title:'Matches',gridProperties:{columnCount:14}}},{properties:{title:'Groups'}},{properties:{title:'MatchSets'}}];
+  const ready=await inspectSheetMatches(args);
+  assert.equal(ready.standings.groups[0].rows[0].points,1);
+  assert.equal(optionalCalls,1);
+  malformed=true;
+  const fallback=await inspectSheetMatches(args);
+  assert.equal(fallback.matches[0].scoreA,10);
+  assert.ok(fallback.issues.some(({severity})=>severity==='feature-error'));
+  assert.ok(fallback.issues.every(({severity})=>severity!=='error'));
+});
+
+test('canonical stages produce labels and ambiguous legacy stages are never inferred', () => {
+  const fixtures = [
+    ['GROUP', 'Group A'],
+    ['QUARTERFINAL', 'Quarterfinal'],
+    ['SEMIFINAL', 'Semifinal'],
+    ['FINAL', 'Final'],
+    ['THIRD_PLACE', 'Third-Place Match'],
+    ['C1_QUARTERFINAL', 'C1 Championship Quarterfinal'],
+    ['C1_SEMIFINAL', 'C1 Championship Semifinal'],
+    ['C1_FINAL', 'C1 Championship Final'],
+    ['C1_THIRD_PLACE', 'C1 Championship Third-Place Match'],
+    ['C2_SEMIFINAL', 'C2 Community Semifinal'],
+    ['C2_FINAL', 'C2 Community Final'],
+  ];
+  const matches = fixtures.map(([stage], i) => match('CH-' + i, 'chess', 'A', 'B', 2, 2));
+  const rows = fixtures.map(([stage], i) => sheetMatch(matches[i], stage, 'open', stage === 'GROUP' ? 'A' : ''));
+  const legacy = { ...matches[0], matchId: 'legacy', stage: 'Final' };
+  const taggedLegacy = { ...legacy, matchId: 'tagged' };
+  rows.push(sheetMatch(legacy, 'Final', '', ''), sheetMatch(taggedLegacy, 'Final', 'open', ''));
+  const result = process([...matches, legacy, taggedLegacy], rows, { groups: group('chess') });
+  assert.deepEqual(result.matches.slice(0, fixtures.length).map(({ stage, scoring }) => [scoring.stageKey, stage]), fixtures);
+  assert.deepEqual(result.matches.slice(fixtures.length), [legacy, taggedLegacy]);
+  assert.ok(result.issues.some(({ rule }) => rule === 'classification'));
+});
+
+test('set rows affect completed matches only, and incomplete entry preserves legacy scores', () => {
+  const live = match('vb', 'volleyball', 'A', 'B', undefined, undefined, 'LIVE');
+  const scheduled = match('vb-next', 'volleyball', 'A', 'B', undefined, undefined, 'UPCOMING');
+  const options = { groups: group('volleyball'), sets: [['vb', 1, 15, 11], ['vb-next', 1, 15, 9]] };
+  const unfinished = process([live, scheduled], [sheetMatch(live), sheetMatch(scheduled)], options);
+  assert.ok(unfinished.matches.every(({ scoreA, scoring }) => scoreA === undefined && scoring.sets === undefined));
+  assert.ok(unfinished.standings[0].rows.every(({ played }) => played === 0));
+  const completed = { ...live, scoreA: 1, scoreB: 1, status: 'FINISHED' };
+  const partial = process([completed, scheduled], [sheetMatch(completed), sheetMatch(scheduled)], options);
+  assert.deepEqual([partial.matches[0].scoreA, partial.matches[0].scoreB], [1, 1]);
+  assert.equal(partial.matches[0].scoring.sets, undefined);
+  assert.equal(partial.standings[0].incomplete, true);
+  assert.ok(partial.standings[0].rows.every(({ played }) => played === 0));
+  const ready = process([completed], [sheetMatch(completed)], { ...options, sets: [['vb', 1, 15, 11], ['vb', 2, 15, 9]] });
+  assert.deepEqual(ready.matches[0].scoring.sets, [{ number: 1, scoreA: 15, scoreB: 11 }, { number: 2, scoreA: 15, scoreB: 9 }]);
+  assert.equal(ready.standings[0].rows[0].points, 3);
+});

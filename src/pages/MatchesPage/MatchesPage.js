@@ -2,15 +2,17 @@
 import { useLocation } from 'react-router-dom';
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
+import useStandings from '../../components/Matches/useStandings';
 import MatchesSync from '../../components/Matches/MatchesSync';
+import StandingsTable from '../../components/Matches/StandingsTable';
 import useScheduleLayout from '../../components/Matches/useScheduleLayout';
 import { MatchCard, MatchesState } from '../../components/Matches/MatchComponents';
-import { MATCH_SPORTS, SPORT_STORAGE_KEY, defaultMatchDay, filterMatches, scrollTarget, validSport } from '../../data/matches';
+import { LEGACY_BADMINTON, MATCH_COMPETITIONS, SPORT_STORAGE_KEY, defaultMatchDay, filterMatches, matchCompetition, scrollTarget, validCompetition } from '../../data/matches';
 import './Matches.css';
 
 const MATCH_VIEWS = [
   { id: 'list', label: 'Match List', icon: 'menu' },
-  { id: 'bracket', label: 'Tournament Bracket', icon: 'trophy' },
+  { id: 'standings', label: 'Standings', icon: 'trophy' },
 ];
 
 function MatchList({ matches, selection, listRef }) {
@@ -31,30 +33,45 @@ export default function MatchesPage() {
   const scrollState = useRef({ key: null, done: false });
   const scrollToMatch = useScheduleLayout(pageRef, controlsRef, startRef, panelRef);
   // Return navigation can restore both filters; initial rendering stays SSR-safe.
-  const [sport, setSport] = useState(validSport(state?.selection?.sport));
+  const [competition, setCompetition] = useState(validCompetition(state?.selection?.competition ?? state?.selection?.sport));
   const [day, setDay] = useState(state?.selection?.day === 2 ? 2 : 1);
   const [ready, setReady] = useState(false);
   const [view, setView] = useState('list');
-  const feed = useMatches();
+  const [showLegacy, setShowLegacy] = useState(competition === LEGACY_BADMINTON);
+  const [groupSelections, setGroupSelections] = useState({});
+  const showStandings = view === 'standings';
+  const feed = useMatches(undefined, !showStandings);
+  const standingsFeed = useStandings(showStandings);
   const { matches, loading, error, expired, retry } = feed;
+  const selected = MATCH_COMPETITIONS.find(({ id }) => id === competition) ?? MATCH_COMPETITIONS[0];
+  const groups = (standingsFeed.expired ? [] : standingsFeed.standings?.groups ?? [])
+    .filter(group => group.sport === selected.sport && group.competitionKey === selected.competitionKey);
+  const group = groups.find(({ groupId }) => groupId === groupSelections[selected.id]) ?? groups[0];
+  const hasLegacy = matches.some(match => matchCompetition(match) === LEGACY_BADMINTON);
+  const scheduleCompetition = showLegacy && hasLegacy ? LEGACY_BADMINTON : selected.id;
   useEffect(() => {
     // Initialize browser defaults after hydration. Battle Page return selection wins;
     // manual day changes are not continuously overridden by the current date.
     if (!state?.selection) {
-      try { setSport(validSport(localStorage.getItem(SPORT_STORAGE_KEY))); } catch { /* Storage may be disabled. */ }
+      try {
+        const stored = validCompetition(localStorage.getItem(SPORT_STORAGE_KEY));
+        setCompetition(stored);
+        setShowLegacy(stored === LEGACY_BADMINTON);
+      } catch { /* Storage may be disabled. */ }
       setDay(defaultMatchDay());
     }
     setReady(true);
   }, [state]);
-  const chooseSport = (id) => {
-    setSport(id);
-    // Persist only the stable sport ID; blocked storage must not prevent filtering.
+  const chooseCompetition = (id) => {
+    setCompetition(id);
+    setShowLegacy(false);
     try { localStorage.setItem(SPORT_STORAGE_KEY, id); } catch { /* Selection still works without storage. */ }
   };
   // Filter locally without starting another provider request.
-  const filtered = useMemo(() => filterMatches(matches, sport, day), [matches, sport, day]);
+  const filtered = useMemo(() => filterMatches(matches, null, day)
+    .filter(match => matchCompetition(match) === scheduleCompetition), [matches, scheduleCompetition, day]);
   useEffect(() => {
-    const key = sport + '-' + day;
+    const key = scheduleCompetition + '-' + day;
     if (scrollState.current.key !== key) scrollState.current = { key, done: false };
     if (!ready || loading || error || expired || view !== 'list' || scrollState.current.done) return;
     const target = scrollTarget(filtered);
@@ -65,8 +82,7 @@ export default function MatchesPage() {
     let cancelled = false;
     let frame = 0;
     // Wait for fonts and committed layout, after the shared route-to-top effect.
-    // Page-owned completion survives bracket toggles and data refreshes; only an
-    // explicit sport/day change starts another automatic navigation.
+    // Completion survives tab toggles and data refreshes.
     Promise.resolve(document.fonts?.ready).then(() => {
       if (cancelled) return;
       frame = requestAnimationFrame(() => {
@@ -78,7 +94,7 @@ export default function MatchesPage() {
       });
     });
     return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [filtered, sport, day, view, ready, loading, error, expired, scrollToMatch]);
+  }, [filtered, scheduleCompetition, day, view, ready, loading, error, expired, scrollToMatch]);
   function handleViewKeyDown(event, index) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 
@@ -90,14 +106,6 @@ export default function MatchesPage() {
   }
 
   function renderSchedule() {
-    if (view === 'bracket') {
-      return (
-        <MatchesState title="Tournament bracket coming soon.">
-          <p>The tournament draw will appear here once published.</p>
-        </MatchesState>
-      );
-    }
-
     if (loading || !ready) return <MatchesState title="Loading match schedule…" />;
 
     if (error || expired) {
@@ -117,7 +125,7 @@ export default function MatchesPage() {
       );
     }
 
-    return <MatchList matches={filtered} selection={{ sport, day }} listRef={listRef} />;
+    return <MatchList matches={filtered} selection={{ competition: scheduleCompetition, day }} listRef={listRef} />;
   }
 
   return (
@@ -126,13 +134,13 @@ export default function MatchesPage() {
         <h1>Matches &amp; Results</h1>
         <p>Follow every match, every score, every victory.</p>
       </header>
-      <MatchesSync feed={feed} />
+      <MatchesSync feed={showStandings ? standingsFeed : feed} label={showStandings ? 'Standings' : 'Scores'} />
       <div ref={startRef} aria-hidden="true" />
       <div className="matches-controls" ref={controlsRef} role="region" aria-label="Schedule controls">
-        <div className="matches-page__sport-label" id="matches-sport-label">Select sport</div>
-        <div className="matches-sport-selector" role="group" aria-labelledby="matches-sport-label">
-          {MATCH_SPORTS.map(({ id, name }) => (
-            <button type="button" key={id} aria-pressed={sport === id} onClick={() => chooseSport(id)}>
+        <div className="matches-page__sport-label" id="matches-competition-label">Select competition</div>
+        <div className="matches-sport-selector" role="group" aria-labelledby="matches-competition-label">
+          {MATCH_COMPETITIONS.map(({ id, name }) => (
+            <button type="button" key={id} aria-pressed={selected.id === id && (showStandings || scheduleCompetition !== LEGACY_BADMINTON)} onClick={() => chooseCompetition(id)}>
               {name}
             </button>
           ))}
@@ -154,7 +162,21 @@ export default function MatchesPage() {
             </button>
           ))}
         </div>
-        <div className="matches-schedule-header">
+        {showStandings ? (
+          <div className="matches-schedule-header">
+            <h2><Icon name="trophy" />Group Standings</h2>
+            {groups.length > 0 && (
+              <div className="matches-day-selector matches-group-selector" role="group" aria-label="Standings group">
+                {groups.map(({ groupId }) => (
+                  <button type="button" key={groupId} aria-pressed={group?.groupId === groupId}
+                    onClick={() => setGroupSelections(previous => ({ ...previous, [selected.id]: groupId }))}>
+                    Group {groupId}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : <div className="matches-schedule-header">
           <h2><Icon name="calendar" />Match Schedule</h2>
           <div className="matches-day-selector" role="group" aria-label="Tournament day">
             {[1, 2].map((value) => (
@@ -163,12 +185,16 @@ export default function MatchesPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
       <div id="matches-panel" ref={panelRef} role="tabpanel" aria-labelledby={`matches-tab-${view}`} tabIndex="0" className="matches-panel">
-        {renderSchedule()}
+        {!showStandings && hasLegacy && !expired && (
+          <button type="button" className="matches-legacy-toggle" aria-pressed={showLegacy}
+            onClick={() => setShowLegacy(previous => !previous)}>Unclassified badminton fixtures</button>
+        )}
+        {showStandings ? <StandingsTable group={group} feed={standingsFeed} /> : renderSchedule()}
       </div>
-      <p className="matches-page__timezone">All match times are shown in Europe/Berlin.</p>
+      {!showStandings && <p className="matches-page__timezone">All match times are shown in Europe/Berlin.</p>}
     </div>
   );
 }

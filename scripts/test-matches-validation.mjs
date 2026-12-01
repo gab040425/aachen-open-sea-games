@@ -291,3 +291,45 @@ test('normalizes fractional and integer scores without rounding and preserves bl
     assert.throws(() => validateMatches([{ ...match, scoreA }]), /Invalid matches response/);
   }
 });
+
+test('normalizes the verified Berlin alias and keeps native timestamps identical on both tournament days', () => {
+  const values = tournamentRows();
+  const excelEpoch = Date.UTC(1899, 11, 30);
+  for (const row of values[2]) row[5] = (Date.UTC(2026, 11, row[4] + 4, 10) - excelEpoch) / 86_400_000;
+  const validate = (timezone) => validateWorkbook({ timezone, valueRanges: fixtureRanges(values) });
+  const berlin = validate('Europe/Berlin');
+  const alias = validate('Arctic/Longyearbyen');
+  assert.equal(berlin.timezone, 'Europe/Berlin');
+  assert.equal(alias.timezone, 'Europe/Berlin');
+  assert.equal(alias.timezoneValid, true);
+  assert.deepEqual(alias.matches, berlin.matches);
+  assert.deepEqual(alias.issues, berlin.issues);
+  assert.deepEqual([...new Set(alias.matches.map(({ day, scheduledAt }) => day + ' ' + scheduledAt))], [
+    '1 2026-12-05T10:00:00.000+01:00',
+    '2 2026-12-06T10:00:00.000+01:00',
+  ]);
+  const legacy = validateWorkbook({ timezone: 'Europe/Berlin', valueRanges: fixtureRanges() });
+  assert.equal(legacy.timezoneValid, true);
+  assert.deepEqual(legacy.matches, []);
+  for (const zone of ['UTC', 'Africa/Algiers', 'Europe/Paris', 'CET', undefined]) {
+    const report = validate(zone);
+    assert.equal(report.timezone, null);
+    assert.equal(report.timezoneValid, false);
+    assert.ok(report.issues.some(({ rule }) => rule === 'timezone'));
+  }
+});
+
+test('Berlin and the verified alias follow both 2026 daylight-saving transitions', () => {
+  const observations = [
+    ['2026-03-29T00:59:00Z', 'GMT+01:00'],
+    ['2026-03-29T01:00:00Z', 'GMT+02:00'],
+    ['2026-10-25T00:59:00Z', 'GMT+02:00'],
+    ['2026-10-25T01:00:00Z', 'GMT+01:00'],
+  ];
+  for (const timeZone of ['Europe/Berlin', 'Arctic/Longyearbyen']) {
+    const format = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'longOffset' });
+    for (const [instant, offset] of observations) {
+      assert.equal(format.formatToParts(new Date(instant)).find(({ type }) => type === 'timeZoneName').value, offset);
+    }
+  }
+});

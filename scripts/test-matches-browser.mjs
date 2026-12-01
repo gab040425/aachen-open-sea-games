@@ -53,7 +53,7 @@ try {
       await waitFor('document.querySelector(".matches-controls")');
       await evaluate('document.querySelectorAll(".matches-day-selector button")[0].click()');
       await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
-      for (let sport = 0; sport < 5; sport++) {
+      for (const sport of [0, 1, 2, 5]) {
         await evaluate(`document.querySelectorAll('.matches-sport-selector button')[${sport}].click()`);
         await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
         assert.equal(await evaluate('document.querySelectorAll(".matches-status--live").length'), 2);
@@ -62,6 +62,12 @@ try {
         await waitFor('document.querySelectorAll(".matches-match-card").length === 2');
         await evaluate('document.querySelectorAll(".matches-day-selector button")[0].click()');
         await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
+      }
+      await evaluate('document.querySelector(".matches-legacy-toggle").click()');
+      await waitFor('document.querySelector("[data-match-id=BD01]")');
+      for (const competition of [3, 4]) {
+        await evaluate(`document.querySelectorAll('.matches-sport-selector button')[${competition}].click()`);
+        await waitFor('document.querySelector(".matches-state")?.textContent.includes("coming soon")');
       }
     });
     await check('Actual mock LIVE target centers after smooth scrolling without a tournament-date dependency', async () => {
@@ -72,7 +78,7 @@ try {
       await waitFor('(() => {const card=document.querySelector("[data-match-id=VB02]");if(!card)return false;const r=card.getBoundingClientRect();return Math.abs((r.top+r.bottom)/2-(innerHeight+document.querySelector(".nav").getBoundingClientRect().bottom)/2)<3})()');
       assert.equal(await evaluate('document.querySelector(".matches-controls").dataset.hidden'), 'true');
       const count = await evaluate('window.__scrolls.length');
-      await evaluate('document.querySelector("#matches-tab-bracket").click()');
+      await evaluate('document.querySelector("#matches-tab-standings").click()');
       await waitFor('document.querySelector(".matches-state")');
       await evaluate('document.querySelector("#matches-tab-list").click()');
       await waitFor('document.querySelectorAll(".matches-match-card").length === 10');
@@ -124,7 +130,14 @@ try {
       document.dispatchEvent(new Event('visibilitychange'));
     };
     window.__feedRequests = 0;
+    window.__standingsRequests = 0;
     window.fetch = async (input, options) => {
+      if (input === '/api/standings') {
+        window.__standingsRequests++;
+        if (window.__STANDINGS_ERROR__) return new Response(null, { status: 503 });
+        return Response.json(window.__STANDINGS_FIXTURE__ ?? { state: 'unconfigured', groups: [] },
+          { headers: { 'X-Matches-Data-Updated-At': new Date(Date.now()).toISOString() } });
+      }
       if (input !== '/api/matches') return nativeFetch(input, options);
       window.__feedRequests++;
       await new Promise(resolve => setTimeout(resolve, 150));
@@ -139,21 +152,22 @@ try {
     };
   ` });
   await navigate();
-  await check('Empty schedule, tabs, day controls, and selected sport persistence', async () => {
+  await check('Empty schedule, tabs, day controls, and selected competition persistence', async () => {
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match schedule coming soon/);
-    await evaluate('document.querySelectorAll(".matches-sport-selector button")[4].click()');
+    await evaluate('document.querySelectorAll(".matches-sport-selector button")[5].click()');
     assert.equal(await evaluate('localStorage.getItem("acop.matches.sport")'), 'chess');
     await navigate();
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector button[aria-pressed=true]").textContent'), 'Chess');
-    await evaluate('document.querySelector("#matches-tab-bracket").click()');
-    assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Tournament bracket coming soon/);
+    await evaluate('document.querySelector("#matches-tab-standings").click()');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("Standings not configured")');
     // Exercise actual native key events after extracting the named tab handler.
-    await evaluate('document.querySelector("#matches-tab-bracket").focus()');
-    for (const [key, selected] of [['ArrowLeft', 'list'], ['ArrowRight', 'bracket'], ['Home', 'list'], ['End', 'bracket']]) {
+    await evaluate('document.querySelector("#matches-tab-standings").focus()');
+    for (const [key, selected] of [['ArrowLeft', 'list'], ['ArrowRight', 'standings'], ['Home', 'list'], ['End', 'standings']]) {
       await command('Input.dispatchKeyEvent', { type: 'keyDown', key });
       await waitFor(`document.querySelector('#matches-tab-${selected}').getAttribute('aria-selected') === 'true'`);
       assert.equal(await evaluate('document.activeElement.id'), `matches-tab-${selected}`);
     }
+    await evaluate('document.querySelector("#matches-tab-list").click()');
     await evaluate('document.querySelectorAll(".matches-day-selector button")[1].click()');
     assert.match(await evaluate('document.querySelector(".matches-day-selector button[aria-pressed=true]").textContent'), /Day 2/);
     await evaluate('localStorage.setItem("acop.matches.sport", "invalid")');
@@ -172,9 +186,63 @@ try {
     assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule');
     await evaluate('document.querySelector(".nav-toggle").click()');
   });
+  await check('Standings reuse the active feed, retain group and rows through an error, and recover', async () => {
+    await evaluate(`(() => {
+      const makeRow = (id, name, rank, tied, position) => ({
+        rank, tied, team: { id, name }, played: 0, wins: 0, draws: 0, losses: 0, points: 0,
+        qualification: { position, confirmed: false },
+      });
+      const group = (groupId, rows, incomplete = false) => ({
+        sport: 'volleyball', competitionKey: 'open', groupId, incomplete, rows,
+      });
+      window.__STANDINGS_FIXTURE__ = { state: 'provisional', groups: [
+        group('A', [makeRow('c', 'Incomplete team', 1, false, null)], true),
+        group('B', [makeRow('a', 'Very long standings team name', 1, true, null), makeRow('b', 'Second team', 1, true, null)]),
+      ] };
+      document.querySelector('#matches-tab-standings').click();
+    })()`);
+    await waitFor('document.querySelector(".matches-standings__notice")');
+    await evaluate('document.querySelectorAll(".matches-group-selector button")[1].click()');
+    await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
+    assert.equal(await evaluate('document.querySelectorAll("tbody tr[data-qualification]").length'), 0);
+    assert.equal(await evaluate('document.querySelectorAll("tbody tr").length'), 2);
+    assert.match(await evaluate('document.querySelector(".matches-standings__note").textContent'), /share a rank/);
+    const calls = await evaluate('window.__standingsRequests');
+    const matchesCalls = await evaluate('window.__feedRequests');
+    await evaluate('document.querySelectorAll(".matches-sport-selector button")[1].click()');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("not configured")');
+    await evaluate('document.querySelectorAll(".matches-sport-selector button")[0].click()');
+    await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
+    await evaluate('window.__keptStandingsRow=document.querySelector("tbody tr");window.__STANDINGS_ERROR__=true;window.__advanceFeed(61000)');
+    await waitFor('document.querySelector(".matches-sync__warning")?.textContent.includes("Standings may be outdated")');
+    assert.equal(await evaluate('document.querySelector("tbody tr") === window.__keptStandingsRow'), true);
+    assert.equal(await evaluate('window.__standingsRequests'), calls + 1);
+    assert.equal(await evaluate('window.__feedRequests'), matchesCalls);
+    await evaluate(`window.__STANDINGS_ERROR__=false;
+      const [a,b]=window.__STANDINGS_FIXTURE__.groups[1].rows;
+      a.tied=false; a.qualification.position='advance'; b.tied=false; b.rank=2;
+      window.__advanceFeed(61000)`);
+    await waitFor('document.querySelector("tbody tr[data-qualification=advance]")');
+    assert.equal(await evaluate('document.querySelector("tbody tr") === window.__keptStandingsRow'), true);
+    assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
+    assert.equal(await evaluate('window.__standingsRequests'), calls + 2);
+    await evaluate('document.querySelector("#matches-tab-list").click()');
+    await waitFor('document.querySelector(".matches-day-selector button")');
+    await evaluate('document.querySelector("#matches-tab-standings").click()');
+    await waitFor('document.querySelector("caption")?.textContent.includes("Group B")');
+    assert.equal(await evaluate('window.__standingsRequests'), calls + 2);
+  });
   await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule'); });
   const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First', isCaptain: false }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
-  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify(fixture)};localStorage.setItem('acop.matches.sport','volleyball');
+  const setScores = [{ number: 1, scoreA: 20, scoreB: 17 }, { number: 2, scoreA: 18, scoreB: 20 }];
+  Object.assign(fixture[0], { scoreA: 1, scoreB: 1, scoring: { stageKey: 'GROUP', sets: setScores } });
+  fixture[1].scoring = { stageKey: 'FINAL', sets: [{ number: 1, scoreA: 25 }] };
+  fixture[6].scoring = { stageKey: 'GROUP', sets: setScores };
+  const additionalFixtures = [
+    { matchId: 'TEST-BM', sport: 'badminton', scoreA: 30, scoreB: 29, scoring: { stageKey: 'GROUP', sets: [{ number: 1, scoreA: 30, scoreB: 29 }] } },
+    { matchId: 'TEST-CH', sport: 'chess', scoreA: 2, scoreB: 2, scoring: { stageKey: 'C1_FINAL', officialWinnerId: 'b' } },
+  ].map(match => ({ ...fixture[0], ...match }));
+  await command('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ACOP_TEST_MATCHES__=${JSON.stringify([...fixture, ...additionalFixtures])};localStorage.setItem('acop.matches.sport','volleyball');
     const update = sessionStorage.getItem('acop.fixtureUpdate');
     if (update) Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 9, status: 'FINISHED' });
   ` });
@@ -214,7 +282,8 @@ try {
       await delay(200);
       assert.equal(await evaluate('Math.abs(document.querySelector(".matches-controls").getBoundingClientRect().top-document.querySelector(".nav").getBoundingClientRect().bottom)<2'), true);
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-      assert.equal(await evaluate('document.querySelector(".matches-controls").offsetHeight < innerHeight*.4'), true);
+      const controlsHeight = await evaluate('document.querySelector(".matches-controls").offsetHeight');
+      assert.ok(controlsHeight < height * .4, `Controls are ${controlsHeight}px tall at ${width} × ${height}`);
       await evaluate('window.scrollBy({top:-2,behavior:"instant"})');
       await delay(50);
       assert.equal(await evaluate('document.querySelector(".matches-controls").dataset.hidden'), 'false');
@@ -306,6 +375,23 @@ try {
     await command('Page.reload');
     await waitFor('document.querySelector(".matches-status--finished")');
     assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 9 to 1');
+  });
+  await check('Completed sets and official winners render only where applicable', async () => {
+    for (const [id, sets, winners, score] of [
+      ['TEST00', 2, 2, 'Score: 1 to 1'],
+      ['TEST01', 0, 0, 'Score: 0 to 1'],
+      ['TEST06', 0, 0, 'Score: 0 to 1'],
+      ['TEST-BM', 0, 0, 'Score: 30 to 29'],
+      ['TEST-CH', 0, 0, 'Score: 2 to 2'],
+    ]) {
+      await command('Page.navigate', { url: `${origin}matches/${id}` });
+      await waitFor(`document.querySelector(".battle-page__header")?.textContent.includes("Match ${id}")`);
+      assert.equal(await evaluate('document.querySelector(".matches-score").getAttribute("aria-label")'), score);
+      assert.equal(await evaluate('document.querySelectorAll(".battle-page__set").length'), sets);
+      assert.equal(await evaluate('document.querySelectorAll(".battle-page__set-winner").length'), winners);
+      assert.equal(await evaluate('document.querySelector(".matches-official-winner")?.textContent'),
+        id === 'TEST-CH' ? 'Winner: Another long test team name' : undefined);
+    }
   });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });

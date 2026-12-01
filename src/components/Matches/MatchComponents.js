@@ -55,6 +55,15 @@ export function MatchScore({ match }) {
   );
 }
 
+export function OfficialWinner({ match }) {
+  const { sport, status, scoring, scoreA, scoreB, teamA, teamB } = match;
+  if (status !== 'FINISHED' || !['futsal', 'chess'].includes(sport) ||
+      scoreA == null || scoreA !== scoreB || !scoring?.officialWinnerId) return null;
+
+  const winner = [teamA, teamB].find(team => team.id === scoring.officialWinnerId);
+  return winner ? <span className="matches-official-winner">Winner: {winner.name}</span> : null;
+}
+
 export function MatchTeam({ team }) {
   // Cards and scoreboards share markup; scoped parent CSS adapts the layout.
   return (
@@ -80,7 +89,10 @@ export function MatchCard({ match, selection }) {
           <span>{match.stage}</span>
         </span>
         <MatchTeam team={match.teamA} />
-        <MatchScore match={match} />
+        <span className="matches-match-card__score">
+          <MatchScore match={match} />
+          <OfficialWinner match={match} />
+        </span>
         <MatchTeam team={match.teamB} />
         <span className="matches-match-card__meta">
           <span><Icon name="pin" />{match.court}</span>

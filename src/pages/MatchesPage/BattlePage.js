@@ -2,12 +2,37 @@
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
 import MatchesSync from '../../components/Matches/MatchesSync';
-import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, TeamLineup } from '../../components/Matches/MatchComponents';
-import { MATCH_SPORTS, findMatch, matchTime } from '../../data/matches';
+import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, OfficialWinner, TeamLineup } from '../../components/Matches/MatchComponents';
+import { MATCH_SPORTS, findMatch, matchCompetition, matchTime } from '../../data/matches';
 import './Matches.css';
 
+function CompletedSets({ match }) {
+  const { sport, status, scoring, teamA, teamB } = match;
+  const showSets = sport === 'volleyball' ||
+    (sport === 'badminton' && scoring?.stageKey && scoring.stageKey !== 'GROUP');
+  if (status !== 'FINISHED' || !showSets || !Array.isArray(scoring?.sets) || !scoring.sets.length) return null;
+
+  const sets = scoring.sets;
+  if (!sets.every((set, index) => set?.number === index + 1 &&
+      [set.scoreA, set.scoreB].every(score => Number.isInteger(score) && score >= 0))) return null;
+
+  return (
+    <ol className="battle-page__sets" aria-label="Completed set scores">
+      {sets.map(({ number, scoreA, scoreB }) => (
+        <li key={number} className="battle-page__set">
+          <span>Set {number}</span>
+          <span className="battle-page__set-score" role="group" aria-label={`${teamA.name}: ${scoreA}, ${teamB.name}: ${scoreB}`}>
+            <span className={scoreA > scoreB ? 'battle-page__set-winner' : undefined} aria-hidden="true">{scoreA}</span>
+            <span aria-hidden="true">–</span>
+            <span className={scoreB > scoreA ? 'battle-page__set-winner' : undefined} aria-hidden="true">{scoreB}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function MatchScoreboard({ match }) {
-  // Basic shared scoring for now; sport-specific breakdowns are future work.
   return (
     <section className={`battle-page__scoreboard matches-match-card--${match.status.toLowerCase()}`} aria-label="Match scoreboard">
       <div className="battle-page__scores">
@@ -18,6 +43,8 @@ export function MatchScoreboard({ match }) {
         </div>
         <MatchTeam team={match.teamB} />
       </div>
+      <OfficialWinner match={match} />
+      <CompletedSets match={match} />
       <div className="battle-page__metadata">
         <span><Icon name="pin" />{match.court}</span>
         <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>Day {match.day}, {matchTime(match.scheduledAt)}</time> (Berlin)</span>
@@ -35,7 +62,7 @@ export default function BattlePage() {
   // Direct URLs use the same provider rather than relying on a prior card visit.
   const match = findMatch(matches, matchId);
   // Prefer original filters; direct entry falls back to the loaded match's filters.
-  const selection = state?.selection || (match ? { sport: match.sport, day: match.day } : undefined);
+  const selection = state?.selection || (match ? { competition: matchCompetition(match), day: match.day } : undefined);
 
   // Keep the back link outside these branches so it remains available in every state.
   function renderMatch() {
