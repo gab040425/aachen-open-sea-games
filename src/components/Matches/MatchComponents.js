@@ -1,7 +1,9 @@
 ﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Icon from '../Icon/Icon';
+import Icon, { ClockIcon } from '../Icon/Icon';
 import { matchTime } from '../../data/matches';
+
+const matchDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short' });
 
 export function TeamLogo({ team }) {
   // Remember the failed URL so a replacement URL can still load.
@@ -84,29 +86,39 @@ export function MatchTeam({ team, winner, showWinnerLabel = false }) {
   );
 }
 
-export function MatchCard({ match, selection }) {
+export function MatchVenueTime({ match, showTimezone = false }) {
+  return (
+    <>
+      <span><Icon name="pin" />{match.court}</span>
+      <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchDate.format(new Date(match.scheduledAt))}</time></span>
+      <span><ClockIcon /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}{showTimezone && ' (Berlin)'}</time></span>
+    </>
+  );
+}
+
+export function MatchCard({ match, selection, knockout = false, featured = false }) {
   const winner = matchWinner(match);
+  const score = knockout && match.status === 'UPCOMING' ? { ...match, scoreA: null, scoreB: null } : match;
   // The list item's data ID identifies the scroll target; state carries return filters.
   // Encode the ID so it stays within its intended route segment.
   return (
     <li data-match-id={match.matchId} className="matches-list__item">
       <Link
-        className={`matches-match-card matches-match-card--${match.status.toLowerCase()}`}
+        className={`matches-match-card matches-match-card--${match.status.toLowerCase()}${knockout ? ' matches-match-card--knockout' : ''}${featured ? ' matches-match-card--featured' : ''}`}
         to={`/matches/${encodeURIComponent(match.matchId)}`}
         state={{ selection }}
       >
         <span className="matches-match-card__id">
-          <strong>{match.matchId}</strong>
+          <strong>{featured && <Icon name="trophy" />}{match.matchId}</strong>
           <span>{match.stage}</span>
         </span>
         <MatchTeam team={match.teamA} winner={winner} />
         <span className="matches-match-card__score">
-          <MatchScore match={match} winner={winner} />
+          <MatchScore match={score} winner={winner} />
         </span>
         <MatchTeam team={match.teamB} winner={winner} />
         <span className="matches-match-card__meta">
-          <span><Icon name="pin" />{match.court}</span>
-          <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}</time></span>
+          <MatchVenueTime match={match} />
         </span>
         <MatchStatusBadge status={match.status} />
         <Icon name="chevron-right" />

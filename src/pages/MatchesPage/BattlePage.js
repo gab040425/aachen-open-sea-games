@@ -2,8 +2,8 @@
 import Icon from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
 import MatchesSync from '../../components/Matches/MatchesSync';
-import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, matchWinner, TeamLineup } from '../../components/Matches/MatchComponents';
-import { MATCH_SPORTS, findMatch, matchCompetition, matchTime, validCompetition } from '../../data/matches';
+import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, MatchVenueTime, matchWinner, TeamLineup } from '../../components/Matches/MatchComponents';
+import { MATCH_SPORTS, findMatch, matchCompetition, validCompetition } from '../../data/matches';
 import './Matches.css';
 
 function CompletedSets({ match }) {
@@ -46,8 +46,7 @@ export function MatchScoreboard({ match }) {
       </div>
       <CompletedSets match={match} />
       <div className="battle-page__metadata">
-        <span><Icon name="pin" />{match.court}</span>
-        <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>Day {match.day}, {matchTime(match.scheduledAt)}</time> (Berlin)</span>
+        <MatchVenueTime match={match} showTimezone />
         <span><Icon name="trophy" />{match.stage}</span>
       </div>
     </section>

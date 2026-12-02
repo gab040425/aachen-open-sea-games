@@ -1,6 +1,8 @@
 import { MatchesState, TeamLogo } from './MatchComponents';
+import { STANDINGS_POINTS } from '../../data/standings-points';
 
 const qualifiers = { advance: 'Advance', C1: 'C1', C2: 'C2' };
+const formatPoints = points => `${points} ${points === 1 ? 'pt' : 'pts'}`;
 
 export default function StandingsTable({ group, feed }) {
   const { standings, loading, error, expired, retry } = feed;
@@ -17,6 +19,7 @@ export default function StandingsTable({ group, feed }) {
   }
 
   const showDraws = group.sport !== 'basketball';
+  const { win, loss, draw } = STANDINGS_POINTS[group.sport];
   return (
     <section className="matches-standings">
       {group.incomplete && <p className="matches-standings__notice" role="status">Results are incomplete. Rankings may change as results are recorded.</p>}
@@ -60,6 +63,11 @@ export default function StandingsTable({ group, feed }) {
           })}
         </tbody>
       </table>
+      <p className="matches-standings__points">
+        <span>Win = {formatPoints(win)}</span>
+        <span>Loss = {formatPoints(loss)}</span>
+        {showDraws && <span>Draw = {formatPoints(draw)}</span>}
+      </p>
       {group.rows.some(row => row.tied) && <p className="matches-standings__note">Teams marked Tied share a rank until the tie is resolved.</p>}
       {group.rows.some(row => row.qualification.position) && !group.incomplete && (
         <p className="matches-standings__note">

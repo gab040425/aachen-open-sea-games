@@ -8,6 +8,8 @@ const paths = {
   navigation: <path d="m3 11 19-9-9 19-2-8-8-2Z" />,
   'external-link': <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  knockout: <path d="M3 3h5v6H3m0 6h5v6H3M8 6h6v12H8m6-6h7" />,
   'chevron-left': <path d="m15 18-6-6 6-6" />,
   'chevron-right': <path d="m9 18 6-6-6-6" />,
 };
@@ -18,4 +20,12 @@ export default function Icon({ name, className = '' }) {
       {paths[name]}
     </svg>
   );
+}
+
+export function ClockIcon(props) {
+  return <Icon {...props} name="clock" />;
+}
+
+export function KnockoutIcon(props) {
+  return <Icon {...props} name="knockout" />;
 }

@@ -34,6 +34,16 @@
 .matches-team__name[data-result="loser"], .matches-score__value[data-result="loser"] { color: color-mix(in srgb, var(--color-text) 65%, var(--color-text-muted)); }
 .matches-match-card__meta { border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
 .matches-match-card__meta > span, .battle-page__metadata > span { display: flex; align-items: center; gap: 8px; }
+.matches-match-card__meta time, .battle-page__metadata time { white-space: nowrap; }
+@media (min-width: 1061px) {
+  .matches-match-card:not(.matches-match-card--knockout) {
+    grid-template-columns: 110px minmax(0, 1fr) max-content minmax(0, 1fr) 154px 100px 16px;
+  }
+  .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta {
+    grid-template-columns: repeat(2, max-content);
+  }
+  .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta > :first-child { grid-column: 1 / -1; }
+}
 .matches-status { display: inline-block; justify-self: center; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 8px 10px; border-radius: 12px; color: var(--color-text); background: var(--color-chip-bg); border: 1px solid var(--color-chip-border); white-space: nowrap; }
 /* Text labels convey status too; color is an additional cue using existing tokens. */
 .matches-status--upcoming { background: var(--bg-royal); }
@@ -84,7 +94,7 @@
 /* Move metadata below the main comparison before the desktop columns get tight. */
 @media (max-width: 1060px) {
   .matches-match-card { grid-template-columns: 85px minmax(0, 1fr) max-content minmax(0, 1fr) 90px; gap: 12px; }
-  .matches-match-card__meta { grid-column: 2 / 5; grid-row: 2; display: flex; border: 0; padding: 0; gap: 16px; }
+  .matches-match-card__meta { grid-column: 2 / 5; grid-row: 2; display: flex; flex-wrap: wrap; border: 0; padding: 0; gap: 8px 16px; }
   .matches-match-card > .icon { display: none; }
 }
 /* Align feature spacing with the site's existing compact-container breakpoint. */
@@ -135,6 +145,8 @@
 .matches-controls .matches-page__sport-label { margin-bottom: 10px; }
 .matches-controls .matches-sport-selector { margin-bottom: 16px; }
 .matches-controls .matches-view-tabs { margin-bottom: 14px; }
+.matches-controls .matches-view-tabs button { min-width: 0; }
+.matches-controls .matches-view-tabs button .icon { flex-shrink: 0; }
 .matches-controls .matches-schedule-header { margin-bottom: 0; }
 /* The hook subtracts existing global scroll-padding from this measured clearance. */
 .matches-list__item, .matches-match-card { scroll-margin-top: var(--matches-scroll-margin, 0px); }
@@ -155,6 +167,8 @@
 }
 @media (max-width: 600px) {
   .matches-controls { padding: 8px; }
+  .matches-controls .matches-view-tabs button { padding-inline: 4px; gap: 4px; }
+  .matches-controls .matches-view-tabs button .icon { width: 14px; height: 14px; }
   .matches-controls .matches-page__sport-label { font-size: 10px; margin-bottom: 8px; }
   .matches-controls .matches-sport-selector button { min-height: 44px; padding-block: 4px; line-height: 1.15; }
   .matches-controls .matches-view-tabs { margin-bottom: 8px; }
@@ -164,6 +178,85 @@
   .matches-controls .matches-day-selector button { font-size: 12px; }
   .matches-controls .matches-day-selector button span { font-size: 8px; }
 }
+@media (max-width: 350px) {
+  .matches-controls .matches-view-tabs button { padding-block: 6px; white-space: nowrap; }
+  .matches-controls .matches-view-tabs button .icon { display: none; }
+}
+
+.matches-standings__points {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0;
+  color: var(--color-text-muted);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.matches-standings__points span { white-space: nowrap; }
+.matches-knockouts { display: grid; gap: 32px; }
+.matches-knockouts__division > h3 {
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-chip-border);
+  color: var(--color-accent);
+}
+.matches-knockouts__round > :is(h3, h4) {
+  margin-bottom: 10px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.matches-knockouts__progression { margin: 8px 0; text-align: center; font-size: 24px; color: var(--color-accent); }
+.matches-knockouts__cards { gap: 12px; }
+@media (min-width: 861px) {
+  .matches-knockouts__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .matches-knockouts__cards > :only-child { grid-column: 1 / -1; }
+}
+.matches-match-card--knockout {
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 8px;
+  padding: clamp(10px, 2vw, 18px);
+}
+.matches-match-card--knockout .matches-match-card__id {
+  grid-area: 1 / 1 / 2 / 3;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.matches-match-card--knockout .matches-match-card__id strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.matches-match-card--knockout .matches-status { grid-area: 1 / 3; justify-self: end; }
+.matches-match-card--knockout > .matches-team { grid-row: 2; flex-direction: column; text-align: center; font-size: 13px; }
+.matches-match-card--knockout > .matches-team:nth-child(2) { grid-column: 1; }
+.matches-match-card--knockout > .matches-team:nth-child(4) { grid-column: 3; }
+.matches-match-card--knockout .matches-match-card__score { grid-area: 2 / 2; }
+.matches-match-card--knockout .matches-score { font-size: clamp(17px, 3vw, 23px); min-width: 0; padding-inline: 8px; }
+.matches-match-card--knockout .matches-match-card__meta {
+  grid-area: 3 / 1 / 4 / -1;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  border: 0;
+  padding: 4px 0 0;
+}
+.matches-match-card--knockout > .icon { display: none; }
+.matches-match-card--featured {
+  border-color: var(--color-accent);
+  background: linear-gradient(160deg, var(--color-card-bg), var(--color-panel-bg));
+}
+.matches-match-card--featured .matches-match-card__id .icon { color: var(--color-accent); }
+.matches-match-card--featured > .matches-team { font-size: clamp(14px, 2vw, 19px); }
+.matches-match-card--featured .matches-team-logo { width: clamp(46px, 7vw, 70px); height: clamp(46px, 7vw, 70px); }
+.matches-match-card--featured .matches-score { font-size: clamp(20px, 3.5vw, 32px); }
 
 /* Keep normal document flow while hiding the cohesive sticky controls on descent. */
 .matches-controls[data-hidden="true"] {

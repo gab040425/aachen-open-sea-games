@@ -1,10 +1,11 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import Icon from '../../components/Icon/Icon';
+import Icon, { KnockoutIcon } from '../../components/Icon/Icon';
 import useMatches from '../../components/Matches/useMatches';
 import useStandings from '../../components/Matches/useStandings';
 import MatchesSync from '../../components/Matches/MatchesSync';
 import StandingsTable from '../../components/Matches/StandingsTable';
+import Knockouts from '../../components/Matches/Knockouts';
 import useScheduleLayout from '../../components/Matches/useScheduleLayout';
 import { MatchCard, MatchesState } from '../../components/Matches/MatchComponents';
 import { MATCH_COMPETITIONS, SPORT_STORAGE_KEY, defaultMatchDay, filterMatches, matchCompetition, scrollTarget, validCompetition } from '../../data/matches';
@@ -13,6 +14,7 @@ import './Matches.css';
 const MATCH_VIEWS = [
   { id: 'list', label: 'Match List', icon: 'menu' },
   { id: 'standings', label: 'Standings', icon: 'trophy' },
+  { id: 'knockouts', label: 'Knockouts', component: KnockoutIcon },
 ];
 
 function MatchList({ matches, selection, listRef }) {
@@ -36,7 +38,7 @@ export default function MatchesPage() {
   const [competition, setCompetition] = useState(validCompetition(state?.selection?.competition ?? state?.selection?.sport));
   const [day, setDay] = useState(state?.selection?.day === 2 ? 2 : 1);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState('list');
+  const [view, setView] = useState(state?.selection?.view === 'knockouts' ? 'knockouts' : 'list');
   const [groupSelections, setGroupSelections] = useState({});
   const showStandings = view === 'standings';
   const feed = useMatches(undefined, !showStandings);
@@ -62,8 +64,9 @@ export default function MatchesPage() {
     try { localStorage.setItem(SPORT_STORAGE_KEY, id); } catch { /* Selection still works without storage. */ }
   };
   // Filter locally without starting another provider request.
-  const filtered = useMemo(() => filterMatches(matches, null, day)
-    .filter(match => matchCompetition(match) === competition), [matches, competition, day]);
+  const competitionMatches = useMemo(() => filterMatches(matches, null)
+    .filter(match => matchCompetition(match) === competition), [matches, competition]);
+  const filtered = useMemo(() => competitionMatches.filter(match => match.day === day), [competitionMatches, day]);
   useEffect(() => {
     const key = competition + '-' + day;
     if (scrollState.current.key !== key) scrollState.current = { key, done: false };
@@ -92,9 +95,10 @@ export default function MatchesPage() {
   function handleViewKeyDown(event, index) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 
-    // Two-tab roving focus: selection and keyboard focus move together.
     event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index;
+    const count = MATCH_VIEWS.length;
+    const direction = event.key === 'ArrowLeft' ? -1 : 1;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : (index + direction + count) % count;
     setView(MATCH_VIEWS[next].id);
     event.currentTarget.parentElement.children[next].focus();
   }
@@ -110,6 +114,8 @@ export default function MatchesPage() {
         </MatchesState>
       );
     }
+
+    if (view === 'knockouts') return <Knockouts matches={competitionMatches} competition={competition} sport={selected.sport} />;
 
     if (!filtered.length) {
       return (
@@ -140,7 +146,7 @@ export default function MatchesPage() {
           ))}
         </div>
         <div className="matches-view-tabs" role="tablist" aria-label="Schedule view">
-          {MATCH_VIEWS.map(({ id, label, icon }, index) => (
+          {MATCH_VIEWS.map(({ id, label, icon, component: TabIcon }, index) => (
             <button
               type="button"
               role="tab"
@@ -152,7 +158,7 @@ export default function MatchesPage() {
               onClick={() => setView(id)}
               onKeyDown={(event) => handleViewKeyDown(event, index)}
             >
-              <Icon name={icon} />{label}
+              {TabIcon ? <TabIcon /> : <Icon name={icon} />}{label}
             </button>
           ))}
         </div>
@@ -170,7 +176,9 @@ export default function MatchesPage() {
               </div>
             )}
           </div>
-        ) : <div className="matches-schedule-header">
+        ) : view === 'knockouts' ? <div className="matches-schedule-header">
+          <h2><Icon name="trophy" />Road to the Final</h2>
+        </div> : <div className="matches-schedule-header">
           <h2><Icon name="calendar" />Match Schedule</h2>
           <div className="matches-day-selector" role="group" aria-label="Tournament day">
             {[1, 2].map((value) => (

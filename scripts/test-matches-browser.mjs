@@ -96,7 +96,7 @@ try {
         }
       }
     });
-    await check('Production Matches loads its schedule, Battle Page and Standings', async () => {
+    await check('Production Matches loads its schedule, Battle Page, Standings and Knockouts', async () => {
       await command('Page.addScriptToEvaluateOnNewDocument', { source: `
         const teamA = { id: 'a', name: 'Production fixture team A' };
         const teamB = { id: 'b', name: 'Production fixture team B' };
@@ -107,6 +107,10 @@ try {
             matchId: 'VB-PROD', sport: 'volleyball', day: 1, scheduledAt: '2026-12-05T10:00:00+01:00',
             stage: 'Group A', court: 'Court A', status: 'FINISHED', teamA, teamB, scoreA: 1, scoreB: 1,
             scoring: { competitionKey: 'open', stageKey: 'GROUP', sets: [{ number: 1, scoreA: 15, scoreB: 11 }, { number: 2, scoreA: 10, scoreB: 15 }] },
+          }, {
+            matchId: 'VB-FINAL', sport: 'volleyball', day: 2, scheduledAt: '2026-12-06T15:00:00+01:00',
+            stage: 'Final', court: 'Court A', status: 'UPCOMING', teamA, teamB, scoreA: null, scoreB: null,
+            scoring: { competitionKey: 'open', stageKey: 'FINAL' },
           }], { headers }));
           if (input === '/api/standings') return Promise.resolve(Response.json({
             state: 'provisional', groups: [{
@@ -132,6 +136,8 @@ try {
       await waitFor('location.pathname === "/matches" && document.querySelector("[data-match-id=VB-PROD]")');
       await evaluate('document.querySelector("#matches-tab-standings").click()');
       await waitFor('document.querySelectorAll(".matches-standings__table tbody tr").length === 2');
+      await evaluate('document.querySelector("#matches-tab-knockouts").click()');
+      await waitFor('document.querySelector("[data-match-id=VB-FINAL] .matches-match-card--featured")');
       assert.deepEqual(errors, []);
     });
   } else if (useMockMode) {
@@ -247,6 +253,9 @@ try {
   await navigate();
   await check('Empty schedule, tabs, day controls, and selected competition persistence', async () => {
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match schedule coming soon/);
+    await evaluate('document.querySelector("#matches-tab-knockouts").click()');
+    await waitFor('document.querySelector(".matches-state")?.textContent.includes("No knockout fixtures yet")');
+    await evaluate('document.querySelector("#matches-tab-list").click()');
     await evaluate('document.querySelectorAll(".matches-sport-selector button")[5].click()');
     assert.equal(await evaluate('localStorage.getItem("acop.matches.sport")'), 'chess');
     await navigate();
@@ -255,7 +264,7 @@ try {
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Standings not configured")');
     // Exercise actual native key events after extracting the named tab handler.
     await evaluate('document.querySelector("#matches-tab-standings").focus()');
-    for (const [key, selected] of [['ArrowLeft', 'list'], ['ArrowRight', 'standings'], ['Home', 'list'], ['End', 'standings']]) {
+    for (const [key, selected] of [['ArrowLeft', 'list'], ['ArrowRight', 'standings'], ['Home', 'list'], ['End', 'knockouts'], ['ArrowRight', 'list']]) {
       await command('Input.dispatchKeyEvent', { type: 'keyDown', key });
       await waitFor(`document.querySelector('#matches-tab-${selected}').getAttribute('aria-selected') === 'true'`);
       assert.equal(await evaluate('document.activeElement.id'), `matches-tab-${selected}`);
@@ -356,13 +365,18 @@ try {
     await evaluate(`window.__STANDINGS_FIXTURE__=${JSON.stringify({ state: 'provisional', groups })};
       document.querySelector("#matches-tab-standings").click()`);
     await waitFor('document.querySelector(".matches-standings__table")');
-    for (const width of [1280, 390, 320]) {
+    for (const width of [1280, 768, 390, 320]) {
       await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
       for (const [index, [sport, key]] of competitions.entries()) {
         const label = `${sport} / ${key} at ${width}px`;
         await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
         await waitFor(`document.querySelector(".matches-standings__team")?.textContent.includes("Long standings team name ${index}")`);
         const hasDraws = sport !== 'basketball';
+        const win = sport === 'basketball' ? '1 pt' : sport === 'chess' ? '2 pts' : '3 pts';
+        assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-standings__table + .matches-standings__points > span")].map(el => el.textContent)'), [
+          `Win = ${win}`, 'Loss = 0 pts', ...(hasDraws ? ['Draw = 1 pt'] : []),
+        ], label);
+        assert.equal(await evaluate('document.querySelector(".matches-standings__points").textContent.includes("·")'), false, label);
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-standings__table thead th")].map(el => [el.textContent, el.getAttribute("aria-label")])'), [
           ['Rank', null], ['Team', null], ['W', 'Won'], ['L', 'Lost'],
           ...(hasDraws ? [['D', 'Drawn']] : []), ['Pts', 'Tournament points'],
@@ -594,13 +608,82 @@ try {
     assert.match(await evaluate('window.__board.querySelector(".matches-score").getAttribute("aria-label")'), /Score: 2 to 2\. Winner: Very long/);
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
   });
+  await check('Knockouts group real rounds from both days and share the match feed across tabs', async () => {
+    const cases = [
+      ['volleyball', 'open', 'QUARTERFINAL', 'UPCOMING'],
+      ['volleyball', 'open', 'QUARTERFINAL', 'LIVE'],
+      ['volleyball', 'open', 'THIRD_PLACE', 'POSTPONED'],
+      ['basketball', 'open', 'FINAL', 'FINISHED'],
+      ['futsal', 'open', 'SEMIFINAL', 'CANCELLED'],
+      ['badminton', 'mens-doubles', 'SEMIFINAL', 'FINISHED'],
+      ['chess', 'open', 'C2_SEMIFINAL', 'UPCOMING'],
+      ['chess', 'open', 'C2_FINAL', 'UPCOMING'],
+    ].map(([sport, competitionKey, stageKey, status], index) => ({
+      ...fixture[0], sport, status, matchId: `KO-${index}`, day: 2, scheduledAt: '2026-12-06T09:00:00+01:00',
+      teamA: { id: 'a', name: 'TBD – Group A qualifier' },
+      scoreA: status === 'FINISHED' || status === 'LIVE' ? (sport === 'basketball' ? 110 : 2) : null,
+      scoreB: status === 'FINISHED' || status === 'LIVE' ? (sport === 'basketball' ? 108 : 1) : null,
+      scoring: { competitionKey, stageKey, winnerId: 'a' },
+    }));
+    await command('Page.navigate', { url: `${origin}matches` });
+    await waitFor('document.querySelector(".matches-match-card")');
+    await evaluate(`window.__ACOP_TEST_MATCHES__.push(...${JSON.stringify(cases)});
+      window.__advanceFeed(31000); document.querySelector("#matches-tab-knockouts").click()`);
+    await waitFor('document.querySelector("[data-match-id=KO-0]")');
+    assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Tournament day"]'))`), false);
+    assert.match(await evaluate('document.querySelector("[data-match-id=KO-0]").textContent'), /TBD – Group A qualifier.*6 Dec.*09:00.*UPCOMING/);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00']);
+    assert.equal(await evaluate('document.querySelector("[data-match-id=KO-0] .matches-score__value").textContent'), '–');
+    assert.equal(await evaluate('document.querySelector("[data-match-id=KO-1] [data-result]")'), null);
+    assert.match(await evaluate('document.querySelector("[data-match-id=KO-2] .matches-status").textContent'), /POSTPONED/);
+    await evaluate('window.__beforeToggle = window.__feedRequests; document.querySelector("#matches-tab-list").click()');
+    await waitFor('document.querySelector("#matches-tab-list[aria-selected=true]")');
+    await evaluate('document.querySelector("#matches-tab-knockouts").click()');
+    await waitFor('document.querySelector("[data-match-id=KO-0]")');
+    assert.equal(await evaluate('window.__feedRequests'), await evaluate('window.__beforeToggle'));
+    const expected = [
+      ['Quarterfinals', 'Semifinals', 'Third Place', 'Grand Final'],
+      ['Grand Final'], ['Semifinals', 'Grand Final'], ['Semifinals'], ['Grand Final'],
+      ['Grand Final', 'Semifinals', 'Grand Final'],
+    ];
+    for (const width of [1280, 768, 390, 320]) {
+      await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      for (const [index, headings] of expected.entries()) {
+        await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
+        await waitFor(`document.querySelectorAll(".matches-knockouts__round").length === ${headings.length}`);
+        assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__round > :is(h3,h4)")].map(el => el.textContent)'), headings);
+        assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".matches-match-card")].every(card => card.scrollWidth <= card.clientWidth + 1)'));
+      }
+    }
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__division > h3")].map(el => el.textContent)'), ['C1 Championship', 'C2 Community']);
+    assert.match(await evaluate('document.querySelector("[data-match-id=TEST-CH] .matches-match-card--featured .matches-score").ariaLabel'), /Score: 2 to 2.*Winner/);
+    await evaluate('document.querySelector("[data-match-id=TEST-CH] a").click()');
+    await waitFor('document.querySelector(".battle-page__scoreboard")');
+    await evaluate('document.querySelector(".battle-page__back").click()');
+    await waitFor('document.querySelector("#matches-tab-knockouts[aria-selected=true]") && document.querySelector("[data-match-id=TEST-CH]")');
+    assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Chess');
+    await evaluate(`window.__knockoutCard = document.querySelector("[data-match-id=KO-7]");
+      window.__ACOP_TEST_ERROR__ = true; window.__advanceFeed(31000)`);
+    await waitFor('document.querySelector(".matches-sync__warning")?.textContent.length > 0');
+    assert.equal(await evaluate('window.__knockoutCard === document.querySelector("[data-match-id=KO-7]")'), true);
+    await evaluate(`window.__ACOP_TEST_ERROR__ = false;
+      Object.assign(window.__ACOP_TEST_MATCHES__.find(match => match.matchId === "KO-7"), {
+        status: "FINISHED", scoreA: 2.5, scoreB: 1.5, teamA: { id: "a", name: "Assigned qualifier" }
+      });
+      window.__advanceFeed(31000)`);
+    await waitFor('window.__knockoutCard.querySelector(".matches-score").ariaLabel.includes("Score: 2.5 to 1.5. Winner: Assigned qualifier")');
+    assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
+  });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });
     await command('Page.navigate', { url: `${origin}matches` });
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Loading")');
+    await evaluate('document.querySelector("#matches-tab-knockouts").click()');
     await waitFor('document.querySelector(".matches-state[role=alert]")');
     assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Unable to load the schedule/);
     await evaluate('window.__ACOP_TEST_ERROR__ = false; document.querySelector(".matches-retry").click(); window.__advanceFeed(10001)');
+    await waitFor('document.querySelector(".matches-knockouts")');
+    await evaluate('document.querySelector("#matches-tab-list").click()');
     await waitFor('document.querySelectorAll(".matches-day-selector button").length === 2');
     await evaluate('document.querySelector(".matches-sport-selector button").click(); document.querySelector(".matches-day-selector button").click()');
     await waitFor('document.querySelectorAll(".matches-match-card").length === 10');

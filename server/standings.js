@@ -1,11 +1,13 @@
 ﻿import { groupKey } from './phase-scoring.js';
 
+import { STANDINGS_POINTS } from '../src/data/standings-points.js';
+
 const rules = {
-  volleyball: [3, 1, ['headToHead', 'difference'], 2],
-  badminton: [3, 1, ['headToHead'], 2],
-  basketball: [1, 0, ['difference'], 2],
-  futsal: [3, 1, ['headToHead', 'difference', 'scored'], 2],
-  chess: [2, 1, ['scored', 'wins'], 4],
+  volleyball: [['headToHead', 'difference'], 2],
+  badminton: [['headToHead'], 2],
+  basketball: [['difference'], 2],
+  futsal: [['headToHead', 'difference', 'scored'], 2],
+  chess: [['scored', 'wins'], 4],
 };
 
 function headToHead(group, tied) {
@@ -32,7 +34,8 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
   const tables = [];
   const applied = new Set();
   for (const [key, group] of groups) {
-    const [winPoints, drawPoints, ranking, cutoff] = rules[group.sport];
+    const [ranking, cutoff] = rules[group.sport];
+    const { win: winPoints, loss: lossPoints, draw: drawPoints } = STANDINGS_POINTS[group.sport];
     const records = new Map(group.teamIds.map((teamId) => [teamId, {
       teamId, played: 0, wins: 0, draws: 0, losses: 0, points: 0, difference: 0, scored: 0,
     }]));
@@ -45,7 +48,7 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
         row.difference = pointDifference === undefined || row.difference === null
           ? null : row.difference + pointDifference * sign;
         if (score > other) { row.wins++; row.points += winPoints; }
-        else if (score < other) row.losses++;
+        else if (score < other) { row.losses++; row.points += lossPoints; }
         else { row.draws++; row.points += drawPoints; }
       }
     }
