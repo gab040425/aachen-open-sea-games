@@ -673,7 +673,10 @@ try {
     await waitFor('document.querySelector("[data-match-id=KO-0]")');
     assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Tournament day"]'))`), false);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-0]").textContent'), /TBD – Group A qualifier.*6 Dec.*09:00.*UPCOMING/);
-    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00', 'Referee: Undetermined']);
+    assert.deepEqual(await evaluate(`(() => {
+      const [court, dateTime, referee] = document.querySelector("[data-match-id=KO-0] .matches-match-card__meta").children;
+      return [court.textContent, [...dateTime.children].map(el => el.textContent), referee.textContent];
+    })()`), ['Test court', ['6 Dec', '09:00'], 'Referee: Undetermined']);
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-0] .matches-score__value").textContent'), '–');
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-1] [data-result]")'), null);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-2] .matches-status").textContent'), /POSTPONED/);
@@ -695,13 +698,15 @@ try {
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__round > :is(h3,h4)")].map(el => el.textContent)'), headings);
         assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".matches-match-card")].every(card => card.scrollWidth <= card.clientWidth + 1)'));
         assert.ok(await evaluate(`[...document.querySelectorAll(".matches-knockouts .matches-match-card__meta")].every(meta => {
-          const [court, date, , referee] = meta.children;
+          const [court, dateTime, referee] = meta.children;
           const [icon, label] = referee.children;
           const box = el => el.getBoundingClientRect();
+          const center = el => (box(el).left + box(el).right) / 2;
+          const card = meta.closest(".matches-match-card");
           return getComputedStyle(label).color === getComputedStyle(court).color &&
-            Math.abs(box(icon).left - box(court.firstElementChild).left) <= 1 &&
-            Math.abs(box(icon).left - box(date.firstElementChild).left) <= 1 &&
-            Math.abs(box(label).left - box(date.lastElementChild).left) <= 1 &&
+            [court, dateTime, referee].every(row => Math.abs(center(row) - center(card)) <= 1) &&
+            box(court).bottom < box(dateTime).top && box(dateTime).bottom < box(referee).top &&
+            box(dateTime.firstElementChild).right < box(dateTime.lastElementChild).left &&
             Math.abs(box(label).top - box(icon).top) <= 1 && box(label).right <= box(meta).right + 1;
         })`), `Referee metadata at ${width}px, competition ${index}`);
         if (index === 3) {

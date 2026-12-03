@@ -248,13 +248,16 @@
 .matches-match-card--knockout .matches-match-card__meta {
   grid-area: 3 / 1 / 4 / -1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   justify-self: center;
   width: min(100%, 22rem);
   border: 0;
   padding: 4px 0 0;
+  text-align: center;
 }
-.matches-match-card--knockout .matches-match-card__meta > :is(:first-child, .matches-referee) { grid-column: 1 / -1; }
+.matches-match-card--knockout .matches-match-card__date-time { gap: 16px; }
+.matches-match-card__date-time > span { display: flex; align-items: center; gap: 8px; }
 .matches-match-card--knockout > .icon { display: none; }
 .matches-match-card--featured {
   border-color: var(--color-accent);

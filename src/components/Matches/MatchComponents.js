@@ -87,13 +87,18 @@ export function MatchTeam({ team, winner, showWinnerLabel = false }) {
   );
 }
 
-export function MatchVenueTime({ match, showTimezone = false }) {
+export function MatchVenueTime({ match, showTimezone = false, groupDateTime = false }) {
   const referees = matchReferees(match);
+  const dateTime = (
+    <>
+      <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchDate.format(new Date(match.scheduledAt))}</time></span>
+      <span><ClockIcon /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}{showTimezone && ' (Berlin)'}</time></span>
+    </>
+  );
   return (
     <>
       <span><Icon name="pin" />{match.court}</span>
-      <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchDate.format(new Date(match.scheduledAt))}</time></span>
-      <span><ClockIcon /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}{showTimezone && ' (Berlin)'}</time></span>
+      {groupDateTime ? <span className="matches-match-card__date-time">{dateTime}</span> : dateTime}
       <span className="matches-referee"><Icon name="whistle" /><span>{referees.length > 1 ? 'Referees' : 'Referee'}: {referees.join(' & ')}</span></span>
     </>
   );
@@ -121,7 +126,7 @@ export function MatchCard({ match, selection, knockout = false, featured = false
         </span>
         <MatchTeam team={match.teamB} winner={winner} />
         <span className="matches-match-card__meta">
-          <MatchVenueTime match={match} />
+          <MatchVenueTime match={match} groupDateTime={knockout} />
         </span>
         <MatchStatusBadge status={match.status} />
         <Icon name="chevron-right" />
