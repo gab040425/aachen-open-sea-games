@@ -87,10 +87,10 @@ try {
   const { MatchCard, TeamLineup, TeamLogo } = await vite.ssrLoadModule('/src/components/Matches/MatchComponents.js');
   const { MatchScoreboard } = await vite.ssrLoadModule('/src/pages/MatchesPage/BattlePage.js');
   const markup = (component, props) => renderToStaticMarkup(React.createElement(StaticRouter, { location: '/matches' }, React.createElement(component, props)));
-  check('Both routes render within existing layout with active Matches & Fixtures CTA', () => {
+  check('Both routes render within existing layout with active Schedule & Results CTA', () => {
     for (const url of ['/matches', '/matches/unknown']) {
       const html = render(url);
-      assert.match(html, /class="btn btn-primary btn-small nav-matches" aria-current="location" href="\/matches">Matches &amp; Fixtures/);
+      assert.match(html, /class="btn btn-primary btn-small nav-matches" aria-current="location" href="\/matches">Schedule &amp; Results/);
       assert.match(html, /class="footer/);
       assert.doesNotMatch(html, /Test Team/);
     }

@@ -34,7 +34,8 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
   const tables = [];
   const applied = new Set();
   for (const [key, group] of groups) {
-    const [ranking, cutoff] = rules[group.sport];
+    const [ranking, defaultCutoff] = rules[group.sport];
+    const cutoff = group.sport === 'badminton' && group.competitionKey === 'mixed-doubles' ? 4 : defaultCutoff;
     const { win: winPoints, loss: lossPoints, draw: drawPoints } = STANDINGS_POINTS[group.sport];
     const records = new Map(group.teamIds.map((teamId) => [teamId, {
       teamId, played: 0, wins: 0, draws: 0, losses: 0, points: 0, difference: 0, scored: 0,

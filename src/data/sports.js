@@ -16,8 +16,8 @@ const sports = [
     requirements: [
       'Only Men’s Doubles and Mixed Doubles',
       'Men’s Doubles: total of 12 teams, divided into 4 groups of 3 teams',
-      'Mixed Doubles: total of 8 teams, divided into 2 groups of 4 teams',
-      'Each team must assign 1 referee representative for the group and knockout games. Failure to do so will result in a €10 fine',
+      'Mixed Doubles: 5 teams in one round-robin group',
+      'Each Men’s Doubles team must provide 1 referee, and each Mixed Doubles team must provide 2 referees for the group and knockout games. Failure to do so will result in a €10 fine',
       'Each player can only participate in one of the categories due to schedule conflicts',
     ],
     matches: [
@@ -25,10 +25,10 @@ const sports = [
         title: 'Group Stage',
         items: [
           'Each team plays against every other team in the same group once',
-          'Match duration: 1 set, first to 30 points wins. 1-minute interval between the 11th and 21st point',
+          'Play one set to 30 points. Take a 1-minute interval and change ends when the leading team reaches 15 points',
           'Points system: Win = 3 points, Draw = 1 point, Loss = 0 points',
-          'Men’s Doubles: top 2 teams of each group advance to the knockout stage (8 teams in total)',
-          'Mixed Doubles: top 2 teams of each group advance to the knockout stage (4 teams in total)',
+          'Men’s Doubles: the top 2 teams in each group advance to the quarterfinals',
+          'Mixed Doubles: the top 4 teams advance to the semifinals',
           'If tied, the head-to-head result determines the ranking',
         ],
       },
@@ -37,8 +37,8 @@ const sports = [
         items: [
           'Men’s Doubles: quarterfinals, semifinals and final',
           'Mixed Doubles: semifinals and final',
-          'Match duration: best of three, each set first to 21 points. 1-minute break at the 11th point and 2-minute break between sets',
-          'At 20-all the game goes into deuce: one side has to win by a two-point lead, up to a maximum of 30 (e.g. 22-20, 30-28, 30-29)',
+          'Play best of three sets to 21 points. Take a 1-minute break when the leading team reaches 11 points, and change ends after each set',
+          'At 20-all, a team must lead by 2 points to win. At 29-all, the next point wins the set',
         ],
       },
     ],

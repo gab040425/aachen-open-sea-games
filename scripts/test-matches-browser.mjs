@@ -303,7 +303,7 @@ try {
     await evaluate('document.querySelector(".nav-toggle").click()');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".nav-links")).display'), 'flex');
     assert.deepEqual(await evaluate('[...document.querySelectorAll(".nav-links a")].map(link => link.textContent.trim())'),
-      ['Home', 'About', 'Sports', 'Merchandise', 'Vendors', 'FAQ', 'Organisers', 'Matches & Fixtures']);
+      ['Home', 'About', 'Sports', 'Merchandise', 'Vendors', 'FAQ', 'Organisers', 'Schedule & Results']);
     assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), 'location');
     assert.ok(await evaluate('Boolean(document.querySelector(".footer-links a[href*=instagram]"))'));
     await evaluate('document.querySelector(".nav-toggle").click()');

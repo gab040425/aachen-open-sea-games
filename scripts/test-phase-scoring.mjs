@@ -62,6 +62,66 @@ test('volleyball draws, finals and derived point difference; badminton categorie
   validateMatches(result.matches);
 });
 
+test('badminton doubles divisions qualify four of five and two of three, with a provisional cutoff', () => {
+  for (const [division, ids, cutoff] of [
+    ['mixed-doubles', teamIds.slice(0, 5), 4],
+    ['mens-doubles', teamIds.slice(0, 3), 2],
+  ]) {
+    const fixtures = ids.flatMap((a, index) => ids.slice(index + 1).map(b =>
+      match(`${a}-${b}`, 'badminton', a, b, null, null)));
+    const rows = fixtures.map(fixture => sheetMatch(fixture, 'GROUP', division));
+    const options = {
+      groups: group('badminton', division, ids),
+      sets: fixtures.map(({ matchId }) => [matchId, 1, 30, 20]),
+    };
+    const [table] = process(fixtures, rows, options).standings;
+    assert.equal(table.state, 'provisional');
+    assert.deepEqual(table.rows.map(({ team, points, qualification }, index) => [team.id, points, qualification]),
+      ids.map((id, index) => [id, 3 * (ids.length - index - 1), { position: index < cutoff ? 'advance' : null, confirmed: false }]));
+
+    if (division === 'mixed-doubles') {
+      fixtures.at(-1).status = 'UPCOMING';
+      rows.at(-1)[10] = 'UPCOMING';
+      options.sets.pop();
+      const [pending] = process(fixtures, rows, options).standings;
+      assert.equal(pending.incomplete, false);
+      assert.deepEqual(pending.rows.map(({ rank, tied, qualification }) => [rank, tied, qualification.position]), [
+        [1, false, 'advance'], [2, false, 'advance'], [3, false, 'advance'], [4, true, null], [4, true, null],
+      ]);
+    }
+  }
+});
+
+test('other sports retain their qualification slots', () => {
+  const games = teamIds.flatMap((teamA, index) => teamIds.slice(index + 1).map(teamB =>
+    ({ teamA, teamB, a: 2, b: 0, pointDifference: 2 })));
+  const groups = new Map(['volleyball', 'basketball', 'futsal', 'chess'].map(sport => [sport, {
+    sport, competitionKey: 'open', groupId: 'A', teamIds, games, incomplete: false,
+  }]));
+  const { standings } = calculateStandings({ groups, resolutions: new Map() }, teams);
+  for (const { sport, rows } of standings.groups) {
+    assert.deepEqual(rows.map(({ qualification }) => qualification.position),
+      sport === 'chess' ? ['C1', 'C1', 'C1', 'C1', 'C2', 'C2'] : ['advance', 'advance', null, null, null, null], sport);
+  }
+});
+
+test('mixed doubles validates best-of-three semifinals and rejects quarterfinals and invalid deuce scores', () => {
+  const games = ['semi', 'quarter', 'deuce'].map(id => match(id, 'badminton', 'A', 'B', null, null));
+  const result = process(games, [
+    sheetMatch(games[0], 'SEMIFINAL', 'mixed-doubles', ''),
+    sheetMatch(games[1], 'QUARTERFINAL', 'mixed-doubles', ''),
+    sheetMatch(games[2], 'FINAL', 'mixed-doubles', ''),
+  ], {
+    sets: [['semi', 1, 30, 29], ['semi', 2, 19, 21], ['semi', 3, 22, 20],
+      ['deuce', 1, 21, 20], ['deuce', 2, 21, 15]],
+  });
+  assert.deepEqual(result.matches.map(({ scoreA, scoreB, scoring }) => [scoreA, scoreB, scoring?.winnerId]), [
+    [2, 1, 'A'], [null, null, undefined], [null, null, undefined],
+  ]);
+  assert.ok(result.issues.some(({ rule }) => rule === 'classification'));
+  assert.ok(result.issues.some(({ rule }) => rule === 'set-sequence'));
+});
+
 test('basketball point difference and futsal head-to-head, goal difference and goals scored', () => {
   const basket = [match('b1','basketball','A','C',10,1),match('b2','basketball','B','D',12,10)];
   const table = process(basket, basket.map((m) => sheetMatch(m)), { groups: group('basketball') }).standings[0];
