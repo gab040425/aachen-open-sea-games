@@ -32,16 +32,20 @@
 .matches-match-card__score { display: grid; justify-self: center; gap: 6px; }
 .matches-team__name[data-result="winner"], .matches-score__value[data-result="winner"] { color: var(--color-accent); }
 .matches-team__name[data-result="loser"], .matches-score__value[data-result="loser"] { color: color-mix(in srgb, var(--color-text) 65%, var(--color-text-muted)); }
-.matches-match-card__meta { border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
+.matches-match-card__meta { min-width: 0; border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
 .matches-match-card__meta > span, .battle-page__metadata > span { display: flex; align-items: center; gap: 8px; }
+.matches-match-card__meta > span { min-width: 0; overflow-wrap: anywhere; }
 .matches-match-card__meta time, .battle-page__metadata time { white-space: nowrap; }
-.matches-referee { min-width: 0; max-width: 100%; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.matches-referee { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.matches-match-card__meta > .matches-referee { align-items: flex-start; }
+.matches-match-card__meta > .matches-referee > span { min-width: 0; white-space: normal; }
+.matches-match-card > .matches-team .matches-team__identity { min-width: 0; }
 @media (min-width: 1061px) {
   .matches-match-card:not(.matches-match-card--knockout) {
-    grid-template-columns: 110px minmax(0, 1fr) max-content minmax(0, 1fr) 154px 100px 16px;
+    grid-template-columns: 110px minmax(0, 1fr) 11rem minmax(0, 1fr) 170px 100px 20px;
   }
   .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta {
-    grid-template-columns: repeat(2, max-content);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta > :is(:first-child, .matches-referee) { grid-column: 1 / -1; }
 }

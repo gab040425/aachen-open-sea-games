@@ -46,7 +46,7 @@ export function resolveMatchReferees(matches, rows, teams, groups) {
     const names = [];
     let unknown = !ids.length;
     for (const refereeId of ids) {
-      if (refereeId === 'Committee') continue;
+      if (refereeId === 'Committee' || refereeId === 'Undetermined') continue;
       const referee = teams.get(refereeId);
       if (!referee) {
         unknown = true;
@@ -59,12 +59,13 @@ export function resolveMatchReferees(matches, rows, teams, groups) {
       }
       if (names.length < maxTeams) names.push(referee.name);
     }
-    if (unknown) warn(assignment.row, 'referee-team', 'Enter registered team IDs, Committee, or leave this cell blank.');
+    if (unknown) warn(assignment.row, 'referee-team', 'Enter registered team IDs, Committee, Undetermined, or leave this cell blank.');
     if (ids.includes('Committee')) {
       if (ids.length > 1) warn(assignment.row, 'referee-committee', 'Select Committee by itself.');
       return { ...match, referee: 'Committee' };
     }
-    if (match.sport === 'chess' || !names.length) return defaultMatch;
+    if (match.sport === 'chess') return defaultMatch;
+    if (!names.length) return ids.includes('Undetermined') ? { ...match, referee: 'Undetermined' } : defaultMatch;
     return names.length === 1 ? { ...match, referee: names[0] } : { ...match, referees: names };
   });
   return { matches: enriched, issues };

@@ -672,7 +672,7 @@ try {
     await waitFor('document.querySelector("[data-match-id=KO-0]")');
     assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Tournament day"]'))`), false);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-0]").textContent'), /TBD – Group A qualifier.*6 Dec.*09:00.*UPCOMING/);
-    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00', 'Referee: TBA']);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00', 'Referee: Undetermined']);
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-0] .matches-score__value").textContent'), '–');
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-1] [data-result]")'), null);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-2] .matches-status").textContent'), /POSTPONED/);
@@ -717,6 +717,58 @@ try {
       window.__advanceFeed(31000)`);
     await waitFor('window.__knockoutCard.querySelector(".matches-score").ariaLabel.includes("Score: 2.5 to 1.5. Winner: Assigned qualifier")');
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
+  });
+  await check('Schedule columns stay aligned and long referee names wrap without touching badges', async () => {
+    const statuses = ['UPCOMING', 'LIVE', 'FINISHED', 'POSTPONED', 'CANCELLED'];
+    const rows = statuses.map((status, index) => ({
+      ...fixture[0], matchId: `LAYOUT-${index}`, sport: 'badminton', status,
+      teamA: { id: 'a', name: index % 2 ? 'North Rhine Warriors A' : 'Nasi Lemak Nasi Goreng' },
+      teamB: { id: 'b', name: index % 2 ? 'Nasi Lemak Nasi Goreng' : 'North Rhine Warriors B' },
+      scoreA: status === 'FINISHED' ? 30 : null, scoreB: status === 'FINISHED' ? 29 : null,
+      scoring: { competitionKey: 'mens-doubles', stageKey: 'GROUP' },
+      ...(index === 0 ? { referee: 'Committee' } : index === 1 ? { referee: 'Undetermined' } :
+        { referees: ['North Rhine Warriors A and Supporters', 'Nasi Lemak Nasi Goreng Tournament Officials'] }),
+    }));
+    await evaluate(`window.__ACOP_TEST_MATCHES__.push(...${JSON.stringify(rows)}); window.__advanceFeed(31000)`);
+    await evaluate('document.querySelector("#matches-tab-list").click(); document.querySelectorAll(".matches-sport-selector button")[3].click()');
+    await waitFor('document.querySelector(".matches-day-selector button")');
+    await evaluate('document.querySelector(".matches-day-selector button").click()');
+    await waitFor('document.querySelectorAll("[data-match-id^=LAYOUT-]").length === 5');
+    for (const width of [1920, 1536, 1440, 1280, 1024, 768, 390, 320]) {
+      await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      const layout = await evaluate(`[...document.querySelectorAll("[data-match-id^=LAYOUT-] a")].map(card => {
+        const box = el => el.getBoundingClientRect();
+        const cardBox = box(card);
+        const meta = card.querySelector(".matches-match-card__meta");
+        const [date, time] = meta.querySelectorAll("time");
+        const status = card.querySelector(".matches-status");
+        const chevron = card.querySelector(":scope > .icon");
+        const referee = meta.querySelector(".matches-referee");
+        const [whistle, name] = referee.children;
+        const overlap = (a,b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const score = box(card.querySelector(".matches-score"));
+        return {
+          lefts: [meta.firstElementChild, date, time].map(el => box(el).left),
+          scoreCenter: (score.left + score.right) / 2,
+          statusCenter: (box(status).left + box(status).right) / 2,
+          status: status.textContent.trim().replace(/^● /, ""),
+          wraps: box(name).height > 22,
+          whistleAligned: Math.abs(box(whistle).top - box(name).top) <= 1,
+          fits: card.scrollWidth <= card.clientWidth + 1 && box(name).right <= box(meta).right + 1 &&
+            [date, time, name].every(el => box(el).right <= cardBox.right && !overlap(box(el), box(status)) &&
+              (getComputedStyle(chevron).display === "none" || !overlap(box(el), box(chevron)))),
+        };
+      })`);
+      assert.deepEqual(layout.map(card => card.status), statuses, `${width}px`);
+      assert.ok(layout.every(card => card.fits && card.whistleAligned), `${width}px: ${JSON.stringify(layout)}`);
+      assert.ok(layout[2].wraps || width === 768 || width === 1024, `Referee text should wrap at ${width}px`);
+      if (width > 1060) {
+        assert.ok(layout.every(card => card.lefts.every((left, index) => Math.abs(left - layout[0].lefts[index]) <= 1) &&
+          Math.abs(card.scoreCenter - layout[0].scoreCenter) <= 1 &&
+          Math.abs(card.statusCenter - layout[0].statusCenter) <= 1), `Columns shifted at ${width}px: ${JSON.stringify(layout)}`);
+      }
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `${width}px`);
+    }
   });
   await check('Provider failure presents a retry that recovers', async () => {
     await command('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ACOP_TEST_ERROR__ = true;' });

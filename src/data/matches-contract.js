@@ -33,7 +33,7 @@ export function matchReferees(match) {
     const names = match.referees.filter(text).slice(0, 2);
     if (names.length) return names;
   }
-  return [text(match.referee) ? match.referee : 'TBA'];
+  return [text(match.referee) ? match.referee : 'Undetermined'];
 }
 export const isMatchScore = (value) => Number.isFinite(value) && value >= 0;
 const score = (value) => value == null || isMatchScore(value);
