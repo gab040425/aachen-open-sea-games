@@ -45,21 +45,20 @@ function setResult(match, stage, records) {
   if (match.status !== 'FINISHED' || !records?.length) return {};
   const volley = match.sport === 'volleyball';
   const group = stage === 'GROUP';
-  const bestOf = group ? (volley ? 2 : 1) : volley && stage === 'FINAL' ? 5 : 3;
+  const maxSets = group ? (volley ? 2 : 1) : volley && stage === 'FINAL' ? 5 : 3;
   const sets = [...records].sort((a, b) => a.number - b.number);
-  const targetWins = Math.floor(bestOf / 2) + 1;
+  const targetWins = 2;
   let a = 0;
   let b = 0;
   for (const [index, set] of sets.entries()) {
-    if (set.number !== index + 1 || set.number > bestOf || (!group && Math.max(a, b) >= targetWins)) return { invalid: set };
+    if (set.number !== index + 1 || set.number > maxSets) return { invalid: set };
     if (!volley && (Math.max(set.scoreA, set.scoreB) > 30 ||
-        (!group && !badmintonKnockout(set)))) return { invalid: set };
-    if (!group && set.scoreA === set.scoreB) return { invalid: set };
-    if (volley && !group && Math.max(set.scoreA, set.scoreB) < (set.number === 5 ? 15 : 20)) return { invalid: set };
+        (!group && (Math.max(a, b) >= targetWins || !badmintonKnockout(set))))) return { invalid: set };
     a += Number(set.scoreA > set.scoreB);
     b += Number(set.scoreB > set.scoreA);
   }
-  if (!(group ? sets.length === bestOf : Math.max(a, b) === targetWins)) return { incomplete: true };
+  // FINISHED volleyball matches can end at the time limit with any valid set count.
+  if (!volley && !group && Math.max(a, b) !== targetWins) return { incomplete: true };
   const display = !volley && group ? [sets[0].scoreA, sets[0].scoreB] : [a, b];
   return { sets, display, pointDifference: sets.reduce((sum, set) => sum + set.scoreA - set.scoreB, 0) };
 }

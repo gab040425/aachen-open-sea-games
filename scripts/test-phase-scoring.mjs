@@ -62,6 +62,61 @@ test('volleyball draws, finals and derived point difference; badminton categorie
   validateMatches(result.matches);
 });
 
+test('finished volleyball uses the PIC’s recorded sets even when time limits shorten play', () => {
+  const cases = [
+    ['GROUP', [[0, 0]], [0, 0], undefined],
+    ['GROUP', [[1, 0]], [1, 0], 'A'],
+    ['SEMIFINAL', [[4, 3]], [1, 0], 'A'],
+    ['SEMIFINAL', [[2, 1], [1, 0], [1, 2]], [2, 1], 'A'],
+    ['FINAL', [[55, 54], [3, 3]], [1, 0], 'A'],
+    ['FINAL', [[0, 1], [1, 0], [2, 2]], [1, 1], undefined],
+    ['FINAL', [[0, 1], [1, 0], [2, 2]], [1, 1], 'B', 'B'],
+  ];
+  for (const [stage, scores, aggregate, winner, officialWinner] of cases) {
+    const fixture = match('timed', 'volleyball', 'A', 'B', null, null);
+    const result = process([fixture], [sheetMatch(fixture, stage, 'open', stage === 'GROUP' ? 'A' : '', officialWinner)], {
+      groups: group('volleyball', 'open', ['A', 'B']),
+      sets: scores.map(([a, b], i) => [fixture.matchId, i + 1, a, b]),
+    });
+    const [finished] = result.matches;
+    assert.deepEqual(result.issues, []);
+    assert.deepEqual([finished.scoreA, finished.scoreB], aggregate);
+    assert.deepEqual(finished.scoring.sets.map(({ scoreA, scoreB }) => [scoreA, scoreB]), scores);
+    assert.equal(finished.scoring.winnerId, winner);
+    assert.equal(finished.scoring.officialWinnerId, officialWinner);
+    assert.equal(Boolean(finished.scoring.winnerUnresolved), stage !== 'GROUP' && !winner);
+    if (stage === 'GROUP') assert.equal(result.standings[0].rows[0].points, winner ? 3 : 1);
+    validateMatches(result.matches);
+  }
+});
+
+test('volleyball rejects malformed set rows and stage overflows without losing unrelated results', () => {
+  const cases = [
+    ...[-1, 1.5, 'bad', NaN, Infinity, null].map(value => ['FINAL', [[1, value, 0]]]),
+    ['FINAL', [[0, 1, 0]]],
+    ['FINAL', [[2, 1, 0]]],
+    ['FINAL', [[1, 1, 0], [1, 2, 0]]],
+    ...[['GROUP', 3], ['SEMIFINAL', 4], ['FINAL', 6]].map(([stage, count]) =>
+      [stage, Array.from({ length: count }, (_, i) => [i + 1, 1, 0])]),
+  ];
+  for (const [stage, records] of cases) {
+    const bad = match('bad', 'volleyball', 'A', 'B', 1, 0);
+    const good = match('good', 'volleyball', 'C', 'D', null, null);
+    const result = process([bad, good], [
+      sheetMatch(bad, stage, 'open', stage === 'GROUP' ? 'A' : ''),
+      sheetMatch(good, 'FINAL', 'open', ''),
+    ], {
+      groups: group('volleyball', 'open', ['A', 'B']),
+      sets: [...records.map(record => ['bad', ...record]), ['good', 1, 0, 3], ['unknown', 1, 1, 0]],
+    });
+    assert.equal(result.matches[0].scoring.sets, undefined);
+    assert.equal(result.matches[0].scoring.winnerId, undefined);
+    assert.deepEqual([result.matches[0].scoreA, result.matches[0].scoreB], [1, 0]);
+    assert.equal(result.matches[1].scoring.winnerId, 'D');
+    assert.equal(result.issues.filter(({ rule }) => ['set', 'set-sequence'].includes(rule)).length, 2);
+  }
+});
+
 test('badminton doubles divisions qualify four of five and two of three, with a provisional cutoff', () => {
   for (const [division, ids, cutoff] of [
     ['mixed-doubles', teamIds.slice(0, 5), 4],
@@ -173,7 +228,7 @@ test('winner metadata excludes unfinished, incomplete, unclassified and invalid 
   rows[8] = sheetMatch(unavailable[8], 'Finals', '', '');
   const result = process(unavailable, rows, {
     groups: group('volleyball'),
-    sets: [['partial', 1, 20, 15]],
+    sets: [['partial', 1, 20, null]],
   });
   assert.ok(result.matches.every(m => !m.scoring?.winnerId));
   assert.equal(result.matches[6].scoreA, 2);
@@ -339,7 +394,9 @@ test('set rows affect completed matches only, and incomplete entry preserves leg
   assert.ok(unfinished.matches.every(({ scoreA, scoring }) => scoreA === undefined && scoring.sets === undefined));
   assert.ok(unfinished.standings[0].rows.every(({ played }) => played === 0));
   const completed = { ...live, scoreA: 1, scoreB: 1, status: 'FINISHED' };
-  const partial = process([completed, scheduled], [sheetMatch(completed), sheetMatch(scheduled)], options);
+  const partial = process([completed, scheduled], [sheetMatch(completed), sheetMatch(scheduled)], {
+    ...options, sets: [['vb', 1, 15, null], ['vb-next', 1, 15, 9]],
+  });
   assert.deepEqual([partial.matches[0].scoreA, partial.matches[0].scoreB], [1, 1]);
   assert.equal(partial.matches[0].scoring.sets, undefined);
   assert.equal(partial.standings[0].incomplete, true);
