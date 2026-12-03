@@ -14,14 +14,33 @@
 .merch-combo-note strong { color: var(--color-accent); }
 .merch-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 36px; }
 .merch-card {
+  position: relative;
   display: flex; flex-direction: column;
   background: var(--color-card-bg);
   border-radius: 8px; overflow: hidden;
   transition: transform .2s, box-shadow .2s;
 }
+.merch-card::after {
+  content: "";
+  position: absolute; inset: 0; z-index: 1;
+  border: 1px solid var(--color-border);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .merch-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px var(--shadow-card); }
-#merchandise .merch-card-photo { aspect-ratio: var(--merch-preview-aspect-ratio); }
-#merchandise .merch-card-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--merch-preview-crop-position); }
+#merchandise .merch-card-photo { aspect-ratio: var(--merch-preview-aspect-ratio); overflow: hidden; }
+#merchandise .merch-card-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--merch-preview-crop-position); transition: scale .2s; }
+#merchandise .merch-card[href="/merchandise/jersey"] .merch-card-photo img {
+  --jersey-offset-y: 145px;
+  --jersey-offset-x: -30px;
+  --jersey-zoom: 1.2;
+
+  object-position:
+    calc(50% + var(--jersey-offset-x))
+    calc(80% + var(--jersey-offset-y));
+
+  scale: var(--jersey-zoom);
+}
 .merch-card-name {
   display: flex; justify-content: space-between; align-items: center;
   padding: 22px; font-family: var(--font-heading); font-size: 24px;
