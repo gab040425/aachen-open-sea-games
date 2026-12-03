@@ -548,6 +548,7 @@ try {
     await evaluate('window.__keptCard.click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');
     assert.equal(await evaluate('document.querySelector(".battle-page__metadata .matches-referee").textContent'), 'Referee: Committee');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".battle-page__metadata .matches-referee > span")).color'), 'rgb(245, 240, 229)');
     assert.equal(await evaluate('window.__feedRequests'), 4);
     await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21.25;
       window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
@@ -693,6 +694,16 @@ try {
         await waitFor(`document.querySelectorAll(".matches-knockouts__round").length === ${headings.length}`);
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__round > :is(h3,h4)")].map(el => el.textContent)'), headings);
         assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".matches-match-card")].every(card => card.scrollWidth <= card.clientWidth + 1)'));
+        assert.ok(await evaluate(`[...document.querySelectorAll(".matches-knockouts .matches-match-card__meta")].every(meta => {
+          const [court, date, , referee] = meta.children;
+          const [icon, label] = referee.children;
+          const box = el => el.getBoundingClientRect();
+          return getComputedStyle(label).color === getComputedStyle(court).color &&
+            Math.abs(box(icon).left - box(court.firstElementChild).left) <= 1 &&
+            Math.abs(box(icon).left - box(date.firstElementChild).left) <= 1 &&
+            Math.abs(box(label).left - box(date.lastElementChild).left) <= 1 &&
+            Math.abs(box(label).top - box(icon).top) <= 1 && box(label).right <= box(meta).right + 1;
+        })`), `Referee metadata at ${width}px, competition ${index}`);
         if (index === 3) {
           assert.equal(await evaluate('document.querySelector("[data-match-id=KO-5] .matches-referee").textContent'), `Referees: ${cases[5].referees.join(' & ')}`);
         }
@@ -703,6 +714,13 @@ try {
     assert.match(await evaluate('document.querySelector("[data-match-id=TEST-CH] .matches-match-card--featured .matches-score").ariaLabel'), /Score: 2 to 2.*Winner/);
     await evaluate('document.querySelector("[data-match-id=TEST-CH] a").click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');
+    assert.ok(await evaluate(`(() => {
+      const meta = document.querySelector(".battle-page__metadata");
+      const [icon, label] = meta.querySelector(".matches-referee").children;
+      return getComputedStyle(label).color === getComputedStyle(meta.firstElementChild).color &&
+        getComputedStyle(icon).color === getComputedStyle(meta.firstElementChild.firstElementChild).color &&
+        Math.abs(label.getBoundingClientRect().top - icon.getBoundingClientRect().top) <= 1;
+    })()`));
     await evaluate('document.querySelector(".battle-page__back").click()');
     await waitFor('document.querySelector("#matches-tab-knockouts[aria-selected=true]") && document.querySelector("[data-match-id=TEST-CH]")');
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Chess');
