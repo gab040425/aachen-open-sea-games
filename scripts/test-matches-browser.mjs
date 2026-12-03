@@ -533,12 +533,13 @@ try {
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
 
     await evaluate(`window.__ACOP_TEST_ERROR__ = false;
-      Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109.5, status: 'FINISHED' });
+      Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109.5, status: 'FINISHED', referee: 'Committee' });
       window.__advanceFeed(30001)`);
     await waitFor('window.__keptCard.querySelector(".matches-status--finished")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard && document.activeElement === window.__keptCard'), true);
     assert.equal(await evaluate('scrollY === window.__feedScroll && window.__scrolls.length === window.__feedScrollCalls'), true);
     assert.equal(await evaluate('window.__keptCard.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 109.5 to 1');
+    assert.equal(await evaluate('window.__keptCard.querySelector(".matches-referee").textContent'), 'Referee: Committee');
     assert.match(await evaluate('document.querySelector(".matches-day-selector [aria-pressed=true]").textContent'), /Day 1/);
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Volleyball');
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
@@ -546,6 +547,7 @@ try {
 
     await evaluate('window.__keptCard.click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');
+    assert.equal(await evaluate('document.querySelector(".battle-page__metadata .matches-referee").textContent'), 'Referee: Committee');
     assert.equal(await evaluate('window.__feedRequests'), 4);
     await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21.25;
       window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
@@ -658,6 +660,10 @@ try {
       scoreA: status === 'FINISHED' || status === 'LIVE' ? (sport === 'basketball' ? 110 : 2) : null,
       scoreB: status === 'FINISHED' || status === 'LIVE' ? (sport === 'basketball' ? 108 : 1) : null,
       scoring: { competitionKey, stageKey, winnerId: 'a' },
+      ...(index === 5 && { referees: [
+        'Long tournament referee team ' + 'Unbroken'.repeat(12),
+        'Another long tournament referee team ' + 'Unbroken'.repeat(12),
+      ] }),
     }));
     await command('Page.navigate', { url: `${origin}matches` });
     await waitFor('document.querySelector(".matches-match-card")');
@@ -666,7 +672,7 @@ try {
     await waitFor('document.querySelector("[data-match-id=KO-0]")');
     assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Tournament day"]'))`), false);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-0]").textContent'), /TBD – Group A qualifier.*6 Dec.*09:00.*UPCOMING/);
-    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00']);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-match-id=KO-0] .matches-match-card__meta > span")].map(el => el.textContent)'), ['Test court', '6 Dec', '09:00', 'Referee: TBA']);
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-0] .matches-score__value").textContent'), '–');
     assert.equal(await evaluate('document.querySelector("[data-match-id=KO-1] [data-result]")'), null);
     assert.match(await evaluate('document.querySelector("[data-match-id=KO-2] .matches-status").textContent'), /POSTPONED/);
@@ -687,9 +693,13 @@ try {
         await waitFor(`document.querySelectorAll(".matches-knockouts__round").length === ${headings.length}`);
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__round > :is(h3,h4)")].map(el => el.textContent)'), headings);
         assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".matches-match-card")].every(card => card.scrollWidth <= card.clientWidth + 1)'));
+        if (index === 3) {
+          assert.equal(await evaluate('document.querySelector("[data-match-id=KO-5] .matches-referee").textContent'), `Referees: ${cases[5].referees.join(' & ')}`);
+        }
       }
     }
     assert.deepEqual(await evaluate('[...document.querySelectorAll(".matches-knockouts__division > h3")].map(el => el.textContent)'), ['C1 Championship', 'C2 Community']);
+    assert.equal(await evaluate('document.querySelector("[data-match-id=TEST-CH] .matches-referee").textContent'), 'Referee: Committee');
     assert.match(await evaluate('document.querySelector("[data-match-id=TEST-CH] .matches-match-card--featured .matches-score").ariaLabel'), /Score: 2 to 2.*Winner/);
     await evaluate('document.querySelector("[data-match-id=TEST-CH] a").click()');
     await waitFor('document.querySelector(".battle-page__scoreboard")');

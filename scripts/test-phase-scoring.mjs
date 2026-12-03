@@ -1,6 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspectSheetMatches } from '../server/matches-sheets.js';
+import { resolveMatchReferees } from '../server/match-referees.js';
 import { parsePhaseData, PHASE_TABS, MATCH_EXTENSIONS } from '../server/phase-scoring.js';
 import { calculateStandings } from '../server/standings.js';
 import { createSnapshotHandler, createTournamentCache } from '../server/tournament-snapshot.js';
@@ -320,6 +321,92 @@ test('Sheets feature range discovery uses one optional batch and preserves the c
   assert.equal(fallback.matches[0].scoreA,10);
   assert.ok(fallback.issues.some(({severity})=>severity==='feature-error'));
   assert.ok(fallback.issues.every(({severity})=>severity!=='error'));
+});
+
+test('badminton resolves up to two distinct referee teams across both doubles categories', () => {
+  const cases = [
+    ['badminton', 'mens-doubles', ' C ', 'C'],
+    ['badminton', 'mens-doubles', ' C , D ', undefined, ['C', 'D']],
+    ['badminton', 'mixed-doubles', 'D,C,D, C', undefined, ['D', 'C']],
+    ['badminton', 'mens-doubles', 'unknown,C,D', undefined, ['C', 'D'], ['referee-limit', 'referee-team']],
+    ['badminton', 'mixed-doubles', 'unknown,D', 'D', undefined, ['referee-team']],
+    ['badminton', 'mens-doubles', 'C,D,E', undefined, ['C', 'D'], ['referee-limit', 'referee-competition']],
+    ['badminton', 'mens-doubles', 'C,E', undefined, ['C', 'E'], ['referee-competition']],
+    ['basketball', 'open', 'E,F', 'E', undefined, ['referee-limit']],
+    ['futsal', 'open', 'E,F', 'E', undefined, ['referee-limit']],
+    ['volleyball', 'open', 'E,F', 'E', undefined, ['referee-limit']],
+    ['chess', 'open', '', 'Committee'],
+    ['badminton', 'mens-doubles', 'Committee,C', 'Committee', undefined, ['referee-committee']],
+  ];
+  const groups = new Map([
+    ['men', { sport: 'badminton', competitionKey: 'mens-doubles', teamIds: ['C'] }],
+    ['mixed', { sport: 'badminton', competitionKey: 'mixed-doubles', teamIds: ['D'] }],
+    ...['basketball', 'volleyball', 'futsal'].map(sport => [sport, { sport, teamIds: ['E', 'F'] }]),
+  ]);
+  for (const [sport, division, cell, referee, referees, warnings = []] of cases) {
+    const fixture = match('assigned', sport, 'A', 'B', 1, 0);
+    const rows = [[...columns, ...MATCH_EXTENSIONS, 'referee'], [...sheetMatch(fixture, 'FINAL', division, ''), cell]];
+    const result = resolveMatchReferees([fixture], rows, teams, groups);
+    assert.deepEqual(result.matches[0], { ...fixture, ...(referee && { referee }), ...(referees && { referees }) }, cell);
+    assert.deepEqual(result.issues.map(({ severity, rule }) => [severity, rule]), warnings.map(rule => ['warning', rule]), cell);
+  }
+});
+
+test('optional referee column resolves teams and isolates referee warnings from refreshed results', async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const fixtures = [
+    match('valid', 'futsal', 'A', 'B', 1, 0), match('committee', 'futsal', 'A', 'B', 1, 0),
+    match('blank', 'futsal', 'A', 'B', 1, 0), match('unknown', 'futsal', 'A', 'B', 1, 0),
+    match('self', 'futsal', 'A', 'B', 1, 0), match('different', 'futsal', 'A', 'B', 1, 0),
+    match('malformed', 'futsal', 'A', 'B', 1, 0), match('chess', 'chess', 'A', 'B', 2, 2),
+  ];
+  const assignments = [' C ', 'Committee', '', 'missing', 'A', 'D', true, ''];
+  let width = 15;
+  let header = 'referee';
+  globalThis.fetch = async url => {
+    const params = new URL(url).searchParams;
+    if (params.has('fields')) return Response.json({
+      properties: { timeZone: 'Europe/Berlin' },
+      sheets: [{ properties: { title: 'Matches', gridProperties: { columnCount: width } } }, { properties: { title: 'Groups' } }],
+    });
+    const rows = fixtures.map((fixture, index) => [...sheetMatch(fixture, 'FINAL', 'open', ''), assignments[index]].slice(0, width));
+    const ranges = params.getAll('ranges');
+    if (ranges.includes('Teams!A1:C')) return Response.json({ valueRanges: fixtureRanges([
+      teamIds.map(teamId => [teamId, `Team ${teamId}`]), [], rows.map(row => row.slice(0, 11)),
+    ]) });
+    const matchRange = width === 15 ? 'Matches!A1:O' : 'Matches!A1:N';
+    assert.deepEqual(ranges, ['Groups!A1:D', matchRange]);
+    return Response.json({ valueRanges: [
+      { range: 'Groups!A1:D1000', values: [PHASE_TABS.Groups, ...group('futsal', 'open', ['A', 'B', 'C']), ...group('basketball', 'open', ['D'])] },
+      { range: matchRange + '1000', values: [[...columns, ...MATCH_EXTENSIONS, header].slice(0, width), ...rows] },
+    ] });
+  };
+  const read = () => inspectSheetMatches({ sheetId: 'fixture', token: 'fixture-token', includeScoring: true });
+  const initial = await read();
+  assert.deepEqual(initial.matches.map(({ referee }) => referee), ['Team C', 'Committee', undefined, undefined, 'Team A', 'Team D', undefined, 'Committee']);
+  assert.deepEqual(initial.issues.filter(({ rule }) => rule.startsWith('referee-')).map(({ severity, cell, rule }) => [severity, cell, rule]), [
+    ['warning', 'O5', 'referee-team'], ['warning', 'O6', 'referee-participant'],
+    ['warning', 'O7', 'referee-competition'], ['warning', 'O8', 'referee-team'],
+  ]);
+  fixtures[3].scoreB = 2;
+  assignments[0] = 'Committee';
+  const refreshed = await read();
+  assert.equal(refreshed.matches[0].referee, 'Committee');
+  assert.equal(refreshed.matches[3].scoreB, 2);
+  assert.equal(refreshed.matches[3].scoring.winnerId, 'B');
+  assert.equal(refreshed.matches[3].referee, undefined);
+  assert.deepEqual(refreshed.standings, initial.standings);
+  header = 'referee_id';
+  const malformedHeader = await read();
+  assert.ok(malformedHeader.issues.some(({ rule, cell, severity }) => rule === 'referee-header' && cell === 'O1' && severity === 'warning'));
+  assert.equal(malformedHeader.matches[0].referee, undefined);
+  assert.equal(malformedHeader.matches[3].scoreB, 2);
+  width = 14;
+  const legacy = await read();
+  assert.ok(legacy.issues.every(({ rule }) => !rule.startsWith('referee-')));
+  assert.equal(legacy.matches[0].referee, undefined);
+  assert.equal(legacy.matches.at(-1).referee, 'Committee');
 });
 
 test('workbook validation names the exact cell for missing and invalid badminton keys', async (t) => {

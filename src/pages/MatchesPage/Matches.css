@@ -35,6 +35,7 @@
 .matches-match-card__meta { border-left: 1px solid var(--color-chip-border); padding-left: 14px; display: grid; gap: 8px; font-size: 12px; }
 .matches-match-card__meta > span, .battle-page__metadata > span { display: flex; align-items: center; gap: 8px; }
 .matches-match-card__meta time, .battle-page__metadata time { white-space: nowrap; }
+.matches-referee { min-width: 0; max-width: 100%; color: var(--color-text-muted); overflow-wrap: anywhere; }
 @media (min-width: 1061px) {
   .matches-match-card:not(.matches-match-card--knockout) {
     grid-template-columns: 110px minmax(0, 1fr) max-content minmax(0, 1fr) 154px 100px 16px;
@@ -42,7 +43,7 @@
   .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta {
     grid-template-columns: repeat(2, max-content);
   }
-  .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta > :first-child { grid-column: 1 / -1; }
+  .matches-match-card:not(.matches-match-card--knockout) .matches-match-card__meta > :is(:first-child, .matches-referee) { grid-column: 1 / -1; }
 }
 .matches-status { display: inline-block; justify-self: center; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 8px 10px; border-radius: 12px; color: var(--color-text); background: var(--color-chip-bg); border: 1px solid var(--color-chip-border); white-space: nowrap; }
 /* Text labels convey status too; color is an additional cue using existing tokens. */

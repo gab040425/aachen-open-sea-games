@@ -2,6 +2,7 @@ import { MATCH_SHEET_SCHEMA, validateWorkbook } from './matches-validation.js';
 
 import { MATCH_EXTENSIONS, parsePhaseData, PHASE_TABS } from './phase-scoring.js';
 import { calculateStandings } from './standings.js';
+import { resolveMatchReferees } from './match-referees.js';
 
 const SHEETS_READ_TIMEOUT_MS = 8_000;
 
@@ -45,7 +46,7 @@ export async function inspectSheetMatches({ sheetId, token, signal, timeoutMs = 
       .map(([title, headers]) => [title, `${title}!A1:${String.fromCharCode(64 + headers.length)}`]);
     const width = sheetList.find((sheet) => sheet?.properties?.title === 'Matches')?.properties.gridProperties?.columnCount;
     const coreWidth = MATCH_SHEET_SCHEMA.Matches.length;
-    if (width > coreWidth) ranges.push(['Matches', `Matches!A1:${String.fromCharCode(64 + Math.min(width, coreWidth + MATCH_EXTENSIONS.length))}`]);
+    if (width > coreWidth) ranges.push(['Matches', `Matches!A1:${String.fromCharCode(64 + Math.min(width, coreWidth + MATCH_EXTENSIONS.length + 1))}`]);
     let optional = { readIssue: metadata?.sheets !== undefined && !Array.isArray(metadata.sheets) };
     try {
       if (ranges.length) {
@@ -74,7 +75,8 @@ export async function inspectSheetMatches({ sheetId, token, signal, timeoutMs = 
       matchRows: optional.matchRows ?? (optional.readIssue ? undefined : body.valueRanges[2].values),
     });
     const { standings, issues } = calculateStandings(feature, report.teams);
-    return { ...report, matches: feature.matches, standings, issues: [...report.issues, ...feature.issues, ...issues] };
+    const referees = resolveMatchReferees(feature.matches, optional.matchRows, report.teams, feature.groups);
+    return { ...report, matches: referees.matches, standings, issues: [...report.issues, ...feature.issues, ...issues, ...referees.issues] };
   } finally {
     // Stop the other read when one request fails early.
     controller.abort();

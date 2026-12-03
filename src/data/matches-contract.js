@@ -26,6 +26,15 @@ export function isMatchTimestamp(value) {
 }
 
 const text = (value) => typeof value === 'string' && value.trim() !== '';
+// Optional API metadata never determines whether the core match is valid.
+export function matchReferees(match) {
+  if (match.sport === 'chess') return ['Committee'];
+  if (match.sport === 'badminton' && Array.isArray(match.referees)) {
+    const names = match.referees.filter(text).slice(0, 2);
+    if (names.length) return names;
+  }
+  return [text(match.referee) ? match.referee : 'TBA'];
+}
 export const isMatchScore = (value) => Number.isFinite(value) && value >= 0;
 const score = (value) => value == null || isMatchScore(value);
 const player = (value) => text(value?.id) && text(value.name) && typeof value.isCaptain === 'boolean';

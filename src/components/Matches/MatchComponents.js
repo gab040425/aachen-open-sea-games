@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import Icon, { ClockIcon } from '../Icon/Icon';
 import { matchTime } from '../../data/matches';
+import { matchReferees } from '../../data/matches-contract';
 
 const matchDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short' });
 
@@ -87,11 +88,13 @@ export function MatchTeam({ team, winner, showWinnerLabel = false }) {
 }
 
 export function MatchVenueTime({ match, showTimezone = false }) {
+  const referees = matchReferees(match);
   return (
     <>
       <span><Icon name="pin" />{match.court}</span>
       <span><Icon name="calendar" /><time dateTime={match.scheduledAt}>{matchDate.format(new Date(match.scheduledAt))}</time></span>
       <span><ClockIcon /><time dateTime={match.scheduledAt}>{matchTime(match.scheduledAt)}{showTimezone && ' (Berlin)'}</time></span>
+      <span className="matches-referee"><Icon name="whistle" /><span>{referees.length > 1 ? 'Referees' : 'Referee'}: {referees.join(' & ')}</span></span>
     </>
   );
 }
