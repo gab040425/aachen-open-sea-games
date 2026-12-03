@@ -14,6 +14,9 @@
 .nav-links a:not(.btn) { color: var(--color-text-muted); transition: color .15s; }
 .nav-links a:not(.btn):hover,
 .nav-links a.active { color: var(--color-accent); }
+.nav-matches[aria-current] { box-shadow: inset 0 0 0 1px var(--color-text-on-accent); }
+.nav-matches:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.nav-matches:active { transform: none; }
 .nav-toggle { display: none; margin-left: auto; background: none; border: 0; color: var(--color-text); cursor: pointer; padding: 8px; }
 
 /* Medium screens: the long event name goes onto two lines to make room for the links */

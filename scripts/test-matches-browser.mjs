@@ -132,6 +132,7 @@ try {
       assert.equal(await evaluate('document.querySelectorAll(".matches-sport-selector button").length'), 6);
       await evaluate('document.querySelector("[data-match-id=VB-PROD] a").click()');
       await waitFor('location.pathname === "/matches/VB-PROD" && document.querySelectorAll(".battle-page__set").length === 2');
+      assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), 'location');
       await evaluate('document.querySelector(".battle-page__back").click()');
       await waitFor('location.pathname === "/matches" && document.querySelector("[data-match-id=VB-PROD]")');
       await evaluate('document.querySelector("#matches-tab-standings").click()');
@@ -294,15 +295,32 @@ try {
   });
 
   await check('Navbar and page fit desktop, tablet, and mobile widths', async () => {
-    for (const width of [1600, 1481, 1280, 1181, 1180, 860, 768, 390, 320]) {
+    for (const width of [1920, 1440, 1280, 1181, 1180, 1024, 768, 390, 320]) {
       await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `Page overflow at ${width}`);
       if (width > 1180) assert.equal(await evaluate('document.querySelector(".nav-brand").getBoundingClientRect().right <= document.querySelector(".nav-links").getBoundingClientRect().left'), true, `Navbar overlap at ${width}`);
     }
     await evaluate('document.querySelector(".nav-toggle").click()');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".nav-links")).display'), 'flex');
-    assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule');
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".nav-links a")].map(link => link.textContent.trim())'),
+      ['Home', 'About', 'Sports', 'Merchandise', 'Vendors', 'FAQ', 'Organisers', 'Matches & Fixtures']);
+    assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), 'location');
+    assert.ok(await evaluate('Boolean(document.querySelector(".footer-links a[href*=instagram]"))'));
     await evaluate('document.querySelector(".nav-toggle").click()');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".nav-links")).display'), 'none');
+    await evaluate('document.querySelector(".nav-brand").click()');
+    await waitFor('location.pathname === "/" && document.querySelector("#faq")');
+    await evaluate('document.querySelector(".nav-toggle").click()');
+    assert.ok(await evaluate(`[...document.querySelectorAll('.nav-links a[href^="/#"]')].every(link => document.getElementById(link.hash.slice(1)))`));
+    assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), null);
+    await evaluate('document.querySelector(".nav-matches").click()');
+    await waitFor('location.pathname === "/matches" && document.querySelector(".nav-matches").ariaCurrent === "location"');
+    assert.equal(await evaluate('document.querySelector(".nav-toggle").ariaExpanded'), 'false');
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`document.querySelector('.nav-links a[href="/merchandise/t-shirt"]').click()`);
+    await waitFor('location.pathname === "/merchandise/t-shirt"');
+    await evaluate('document.querySelector(".nav-matches").click()');
+    await waitFor('location.pathname === "/matches" && document.querySelector(".matches-state h2")?.textContent === "No matches scheduled"');
   });
   await check('Standings reuse the active feed, retain group and rows through an error, and recover', async () => {
     await evaluate(`(() => {
@@ -403,7 +421,7 @@ try {
       }
     }
   });
-  await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-links a.active").textContent'), 'Schedule'); });
+  await check('Direct missing-match route and reload', async () => { await navigate('/matches/unknown'); assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match not found/); await navigate('/matches/unknown'); assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), 'location'); });
   const fixture = Array.from({ length: 10 }, (_, index) => ({ matchId: `TEST${String(index).padStart(2, '0')}`, sport: 'volleyball', day: 1, scheduledAt: `2026-12-05T${String(8 + index).padStart(2, '0')}:00:00+01:00`, stage: 'Test stage', court: 'Test court', status: index === 5 || index === 6 ? 'LIVE' : index < 5 ? 'FINISHED' : 'UPCOMING', teamA: { id: 'a', name: 'Very long test team name that should wrap safely', logo: '/missing-test-logo.png', players: [{ id: 'p1', name: 'First', isCaptain: false }, { id: 'p2', name: 'Captain', isCaptain: true }] }, teamB: { id: 'b', name: 'Another long test team name' }, scoreA: index < 7 ? 0 : null, scoreB: index < 7 ? 1 : null }));
   const setScores = [{ number: 1, scoreA: 20, scoreB: 17 }, { number: 2, scoreA: 18, scoreB: 20 }];
   Object.assign(fixture[0], { scoreA: 1, scoreB: 1, scoring: { stageKey: 'GROUP', sets: setScores } });

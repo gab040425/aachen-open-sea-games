@@ -2,15 +2,12 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import ImageSlot from '../ImageSlot/ImageSlot';
 import Icon from '../Icon/Icon';
-import links from '../../data/links';
-import FormButton from '../FormButton/FormButton';
 import './Navbar.css';
 
 const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'About', to: '/#about' },
   { label: 'Sports', to: '/#sports' },
-  { label: 'Schedule', to: '/matches', match: '/matches' },
   { label: 'Merchandise', to: '/merchandise/t-shirt', match: '/merchandise' },
   { label: 'Vendors', to: '/#vendors' },
   { label: 'FAQ', to: '/#faq' },
@@ -21,6 +18,7 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname, hash } = useLocation();
   const close = () => setOpen(false);
+  const matchesActive = pathname === '/matches' || pathname.startsWith('/matches/');
 
   const isActive = ({ to, match }) => {
     if (match) return pathname.startsWith(match);
@@ -37,7 +35,7 @@ export default function Navbar() {
         <span className="nav-title">AACHEN HACKENBERG OPEN: SEA GAMES</span>
       </Link>
 
-      <button className="nav-toggle" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="nav-toggle" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="menu" />
       </button>
 
@@ -47,11 +45,10 @@ export default function Navbar() {
             {link.label}
           </Link>
         ))}
-        <a href={links.instagram} target="_blank" rel="noreferrer" className="btn btn-dark btn-small" onClick={close}>
-          Contact <Icon name="arrow" />
-        </a>
-        {/* switches on by itself while player registration is open */}
-        <FormButton href={links.playerRegistration} window="registration" className="btn-small" onClick={close}>Register</FormButton>
+        <Link to="/matches" className="btn btn-primary btn-small nav-matches"
+          aria-current={matchesActive ? 'location' : undefined} onClick={close}>
+          Schedule &amp; Results <Icon name="chevron-right" />
+        </Link>
       </nav>
     </header>
   );
