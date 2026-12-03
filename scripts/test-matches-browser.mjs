@@ -161,7 +161,7 @@ try {
       assert.equal(await evaluate('document.body.textContent.includes("Unclassified badminton fixtures")'), false);
       for (const competition of [3, 4]) {
         await evaluate(`document.querySelectorAll('.matches-sport-selector button')[${competition}].click()`);
-        await waitFor('document.querySelector(".matches-state")?.textContent.includes("coming soon")');
+        await waitFor('document.querySelector(".matches-state h2")?.textContent === "No matches scheduled"');
       }
       await command('Page.navigate', { url: `${origin}matches/BD01` });
       await waitFor('document.querySelector(".battle-page__scoreboard")');
@@ -252,9 +252,15 @@ try {
   ` });
   await navigate();
   await check('Empty schedule, tabs, day controls, and selected competition persistence', async () => {
-    assert.match(await evaluate('document.querySelector(".matches-state").textContent'), /Match schedule coming soon/);
+    for (let index = 0; index < 6; index++) {
+      await evaluate(`document.querySelectorAll(".matches-sport-selector button")[${index}].click()`);
+      await waitFor(`document.querySelectorAll(".matches-sport-selector button")[${index}].ariaPressed === "true"`);
+      assert.equal(await evaluate('document.querySelector(".matches-state h2").textContent'), 'No matches scheduled');
+      assert.equal(await evaluate('document.querySelector(".matches-state p").textContent'), 'There are no matches scheduled for this competition on the selected day.');
+    }
     await evaluate('document.querySelector("#matches-tab-knockouts").click()');
-    await waitFor('document.querySelector(".matches-state")?.textContent.includes("No knockout fixtures yet")');
+    await waitFor('document.querySelector(".matches-state p")?.textContent === "There are no knockout matches scheduled for this competition."');
+    assert.equal(await evaluate('document.querySelector(".matches-state h2").textContent'), 'No matches scheduled');
     await evaluate('document.querySelector("#matches-tab-list").click()');
     await evaluate('document.querySelectorAll(".matches-sport-selector button")[5].click()');
     assert.equal(await evaluate('localStorage.getItem("acop.matches.sport")'), 'chess');
@@ -270,8 +276,18 @@ try {
       assert.equal(await evaluate('document.activeElement.id'), `matches-tab-${selected}`);
     }
     await evaluate('document.querySelector("#matches-tab-list").click()');
+    await evaluate(`document.querySelectorAll(".matches-day-selector button")[0].click();
+      window.__ACOP_TEST_MATCHES__ = [{
+        matchId: "CH-DAY-2", sport: "chess", day: 2, scheduledAt: "2026-12-06T09:00:00+01:00",
+        stage: "Group A", court: "Court A", status: "UPCOMING", scoreA: null, scoreB: null,
+        teamA: { id: "a", name: "Team A" }, teamB: { id: "b", name: "Team B" },
+      }];
+      window.__advanceFeed(31000)`);
+    await waitFor('!document.querySelector(".matches-sync").textContent.includes("Updating")');
+    assert.equal(await evaluate('document.querySelector(".matches-state h2").textContent'), 'No matches scheduled');
     await evaluate('document.querySelectorAll(".matches-day-selector button")[1].click()');
-    assert.match(await evaluate('document.querySelector(".matches-day-selector button[aria-pressed=true]").textContent'), /Day 2/);
+    await waitFor('document.querySelector("[data-match-id=CH-DAY-2]")');
+    assert.equal(await evaluate('Boolean(document.querySelector(".matches-state"))'), false);
     await evaluate('localStorage.setItem("acop.matches.sport", "invalid")');
     await navigate();
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector button[aria-pressed=true]").textContent'), 'Volleyball');
@@ -335,7 +351,7 @@ try {
     assert.equal(await evaluate('window.__standingsRequests'), calls + 2);
 
     await evaluate('document.querySelector("#matches-tab-list").click()');
-    await waitFor('document.querySelector(".matches-state")?.textContent.includes("coming soon") && !document.querySelector(".matches-sync").textContent.includes("Updating")');
+    await waitFor('document.querySelector(".matches-state h2")?.textContent === "No matches scheduled" && !document.querySelector(".matches-sync").textContent.includes("Updating")');
     const activeMatchesCalls = await evaluate('window.__feedRequests');
     await evaluate('window.__advanceFeed(31000)');
     await waitFor(`window.__feedRequests === ${activeMatchesCalls + 1} && !document.querySelector(".matches-sync").textContent.includes("Updating")`);

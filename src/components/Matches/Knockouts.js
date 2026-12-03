@@ -27,7 +27,7 @@ export default function Knockouts({ matches, competition, sport }) {
     .filter(division => division.rounds.length);
 
   if (!divisions.length) {
-    return <MatchesState title="No knockout fixtures yet"><p>Knockout fixtures will appear here once they are published for this competition.</p></MatchesState>;
+    return <MatchesState title="No matches scheduled"><p>There are no knockout matches scheduled for this competition.</p></MatchesState>;
   }
 
   return (

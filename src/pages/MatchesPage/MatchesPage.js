@@ -119,8 +119,8 @@ export default function MatchesPage() {
 
     if (!filtered.length) {
       return (
-        <MatchesState title="Match schedule coming soon">
-          <p>Fixtures and results will appear here once the tournament schedule is published.</p>
+        <MatchesState title="No matches scheduled">
+          <p>There are no matches scheduled for this competition on the selected day.</p>
         </MatchesState>
       );
     }
