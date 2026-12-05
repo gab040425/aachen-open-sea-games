@@ -43,7 +43,11 @@ export async function inspectSheetMatches({ sheetId, token, signal, timeoutMs = 
     if (!includeScoring || report.issues.some(({ severity }) => severity === 'error')) return report;
     const sheetList = Array.isArray(metadata?.sheets) ? metadata.sheets : [];
     const ranges = Object.entries(PHASE_TABS).filter(([title]) => sheetList.some((sheet) => sheet?.properties?.title === title))
-      .map(([title, headers]) => [title, `${title}!A1:${String.fromCharCode(64 + headers.length)}`]);
+      .map(([title, headers]) => {
+        const width = sheetList.find(sheet => sheet?.properties?.title === title)?.properties?.gridProperties?.columnCount;
+        const count = title === 'StandingTieBreaks' && width > headers.length ? headers.length + 1 : headers.length;
+        return [title, `${title}!A1:${String.fromCharCode(64 + count)}`];
+      });
     const width = sheetList.find((sheet) => sheet?.properties?.title === 'Matches')?.properties.gridProperties?.columnCount;
     const coreWidth = MATCH_SHEET_SCHEMA.Matches.length;
     if (width > coreWidth) ranges.push(['Matches', `Matches!A1:${String.fromCharCode(64 + Math.min(width, coreWidth + MATCH_EXTENSIONS.length + 1))}`]);

@@ -86,7 +86,8 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       return [];
     }
     return source.slice(1).map((cells, i) => ({ cells, row: i + 2 }))
-      .filter(({ cells }) => !Array.isArray(cells) || cells.some((value) => !blank(value)));
+      .filter(({ cells }) => !Array.isArray(cells) ||
+        (tab === 'StandingTieBreaks' ? cells.slice(0, PHASE_TABS[tab].length) : cells).some(value => !blank(value)));
   }
 
   if (readIssue) {
@@ -178,12 +179,12 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
   }
 
   for (const { cells, row } of rows('StandingTieBreaks')) {
-    const [sport, division, groupId, resolutionId, teamId, order] = Array.isArray(cells) ? cells : [];
+    const [sport, division, groupId, resolutionId, teamId, order, reason] = Array.isArray(cells) ? cells : [];
     const key = groupKey(text(sport), text(division), id(groupId));
     const group = groups.get(key);
     const rank = integer(order);
     const resolutionKey = groupKey(key, id(resolutionId));
-    const record = resolutions.get(resolutionKey) ?? { key, entries: [], invalid: false };
+    const record = resolutions.get(resolutionKey) ?? { key, entries: [], reasons: new Set(), invalid: false };
     resolutions.set(resolutionKey, record);
     if (!group || !id(resolutionId) || !group.teamIds.includes(id(teamId)) || !nonnegativeInteger(rank) || !rank ||
         record.entries.some((entry) => entry.teamId === id(teamId) || entry.order === rank)) {
@@ -192,6 +193,10 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       continue;
     }
     record.entries.push({ teamId: id(teamId), order: rank, row });
+    if (tabs.StandingTieBreaks[0][6] === 'reason' && !blank(reason)) {
+      const explanation = text(reason);
+      record.reasons.add(explanation.length > 0 && explanation.length <= 160 && !/[\x00-\x1f\x7f]/.test(explanation) ? explanation : null);
+    }
   }
 
   const enriched = matches.map((match) => {

@@ -24,7 +24,7 @@ function process(matches, rows, { groups = [], sets = [], ties = [] } = {}) {
   const phase = parsePhaseData({
     matches, teamIds,
     matchRows: [[...columns, ...MATCH_EXTENSIONS], ...rows],
-    tabs: { Groups: [PHASE_TABS.Groups, ...groups], MatchSets: [PHASE_TABS.MatchSets, ...sets], StandingTieBreaks: [PHASE_TABS.StandingTieBreaks, ...ties] },
+    tabs: { Groups: [PHASE_TABS.Groups, ...groups], MatchSets: [PHASE_TABS.MatchSets, ...sets], StandingTieBreaks: [[...PHASE_TABS.StandingTieBreaks, 'reason'], ...ties] },
   });
   const result = calculateStandings(phase, teams);
   return { ...phase, standings: result.standings.groups, issues: [...phase.issues, ...result.issues] };
@@ -157,7 +157,8 @@ test('other sports retain their qualification slots', () => {
   const { standings } = calculateStandings({ groups, resolutions: new Map() }, teams);
   for (const { sport, rows } of standings.groups) {
     assert.deepEqual(rows.map(({ qualification }) => qualification.position),
-      sport === 'chess' ? ['C1', 'C1', 'C1', 'C1', 'C2', 'C2'] : ['advance', 'advance', null, null, null, null], sport);
+      sport === 'chess' ? ['C1', 'C1', 'C1', 'C1', 'C2', 'C2'] :
+        sport === 'volleyball' ? ['advance', 'advance', 'advance', 'advance', null, null] : ['advance', 'advance', null, null, null, null], sport);
   }
 });
 
@@ -183,15 +184,27 @@ test('basketball point difference and futsal head-to-head, goal difference and g
   const tied = process([tie], [sheetMatch(tie)], { groups: group('basketball', 'open', ['A', 'B']) });
   assert.deepEqual(tied.issues, []);
   assert.equal(tied.matches[0].scoring.winnerId, undefined);
+  assert.equal(tied.standings[0].tiebreakers, undefined);
   assert.deepEqual(tied.standings[0].rows.map(({ played, wins, losses, points }) => [played, wins, losses, points]), [[1, 0, 0, 0], [1, 0, 0, 0]]);
   const basket = [match('b1','basketball','A','C',10,1),match('b2','basketball','B','D',12,10)];
   const table = process(basket, basket.map((m) => sheetMatch(m)), { groups: group('basketball') }).standings[0];
   assert.deepEqual(table.rows.slice(0,2).map(({ team, points }) => [team.id, points]), [['A',1],['B',1]]);
   assert.ok(!('draws' in table.rows[0]) && !('difference' in table.rows[0]));
+  assert.deepEqual(table.tiebreakers, ['Tie resolved by point difference.']);
   const futsal = [match('f1','futsal','A','B',1,0),match('f2','futsal','B','C',8,0)];
-  assert.deepEqual(process(futsal, futsal.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows.slice(0,2).map(({team})=>team.id),['A','B']);
+  const headToHead = process(futsal, futsal.map(m => sheetMatch(m)), { groups: group('futsal') }).standings[0];
+  assert.deepEqual(headToHead.rows.slice(0, 2).map(({ team }) => team.id), ['A', 'B']);
+  assert.deepEqual(headToHead.tiebreakers, ['Tie resolved by head-to-head result.']);
+  const cycle = [match('r1','futsal','A','B',3,1), match('r2','futsal','B','C',4,1), match('r3','futsal','C','A',2,1)];
+  const split = process(cycle, cycle.map(m => sheetMatch(m)), { groups: group('futsal', 'open', ['A', 'B', 'C']) }).standings[0];
+  assert.ok(split.rows.every(({ rank }) => rank === 1));
+  assert.equal(split.tiebreakers, undefined);
   const drawn = [match('f3','futsal','A','B',0,0),match('f4','futsal','A','C',3,2),match('f5','futsal','B','D',2,1)];
-  assert.deepEqual(process(drawn, drawn.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows.slice(0,2).map(({team})=>team.id),['A','B']);
+  const goals = process(drawn, drawn.map(m => sheetMatch(m)), { groups: group('futsal') }).standings[0];
+  assert.deepEqual(goals.rows.slice(0, 2).map(({ team }) => team.id), ['A', 'B']);
+  assert.deepEqual(goals.tiebreakers, ['Tie resolved by total goals scored.']);
+  drawn[2].scoreB = 0;
+  assert.deepEqual(process(drawn, drawn.map(m => sheetMatch(m)), { groups: group('futsal') }).standings[0].tiebreakers, ['Tie resolved by goal difference.']);
   drawn[1].scoreB = 3;
   assert.equal(process(drawn, drawn.map((m)=>sheetMatch(m)), {groups:group('futsal')}).standings[0].rows[0].team.id,'B');
 });
@@ -251,6 +264,17 @@ test('unresolved multi-team ties require exact organizer order; pending matches 
   assert.equal(process(games,rows,{...options,ties:ties.slice(0,2)}).standings[0].rows[0].rank,1);
   const resolved = process(games,rows,{...options,ties}).standings[0].rows;
   assert.deepEqual(resolved.slice(0,3).map(({team,rank})=>[team.id,rank]),[['C',1],['A',2],['B',3]]);
+  const reason = 'Tie resolved by fair play points.';
+  for (const [notes, expected] of [
+    [[], 'Tie resolved by official committee decision.'],
+    [[reason], reason],
+    [[reason, 'Conflicting reason'], 'Tie resolved by official committee decision.'],
+    [['a'.repeat(161)], 'Tie resolved by official committee decision.'],
+  ]) {
+    const [table] = process(games, rows, { ...options, ties: ties.map((row, i) => [...row, notes[i]]) }).standings;
+    assert.deepEqual(table.rows, resolved);
+    assert.deepEqual(table.tiebreakers, [expected]);
+  }
 });
 
 test('legacy and partial workbooks remain readable; optional errors cannot replace core scores', () => {
@@ -306,10 +330,11 @@ test('Sheets feature range discovery uses one optional batch and preserves the c
     const ranges=params.getAll('ranges');
     if(ranges.includes('Teams!A1:C'))return Response.json({valueRanges:core});
     optionalCalls++;
-    assert.deepEqual(ranges,['Groups!A1:D','MatchSets!A1:D','Matches!A1:N']);
+    assert.deepEqual(ranges,['Groups!A1:D','MatchSets!A1:D','StandingTieBreaks!A1:G','Matches!A1:N']);
     return Response.json({valueRanges:malformed?[]:[
       {range:'Groups!A1:D1000',values:[PHASE_TABS.Groups,...group('basketball','open',['A','B'])]},
       {range:'MatchSets!A1:D1000',values:[['match_id','set_number','score_A','score_B']]},
+      {range:'StandingTieBreaks!A1:G1000',values:[[...PHASE_TABS.StandingTieBreaks,'reason']]},
       {range:'Matches!A1:N1000',values:[[...columns,...MATCH_EXTENSIONS],raw]},
     ]});
   };
@@ -317,7 +342,8 @@ test('Sheets feature range discovery uses one optional batch and preserves the c
   assert.equal(legacy.matches[0].scoring,undefined);
   assert.deepEqual(legacy.standings.groups,[]);
   assert.equal(optionalCalls,0);
-  metadataSheets=[{properties:{title:'Matches',gridProperties:{columnCount:14}}},{properties:{title:'Groups'}},{properties:{title:'MatchSets'}}];
+  metadataSheets=[{properties:{title:'Matches',gridProperties:{columnCount:14}}},{properties:{title:'Groups'}},{properties:{title:'MatchSets'}},
+    {properties:{title:'StandingTieBreaks',gridProperties:{columnCount:7}}}];
   const ready=await inspectSheetMatches(args);
   assert.equal(ready.standings.groups[0].rows[0].points,1);
   assert.equal(optionalCalls,1);

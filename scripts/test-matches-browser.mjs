@@ -343,6 +343,7 @@ try {
     assert.equal(await evaluate('document.querySelectorAll("tbody tr[data-qualification]").length'), 0);
     assert.equal(await evaluate('document.querySelectorAll("tbody tr").length'), 2);
     assert.match(await evaluate('document.querySelector(".matches-standings__note").textContent'), /share a rank/);
+    assert.equal(await evaluate('Boolean(document.querySelector(".matches-standings__tiebreakers"))'), false);
     const calls = await evaluate('window.__standingsRequests');
     const matchesCalls = await evaluate('window.__feedRequests');
     await evaluate('document.querySelectorAll(".matches-sport-selector button")[1].click()');
@@ -357,8 +358,13 @@ try {
     await evaluate(`window.__STANDINGS_ERROR__=false;
       const [a,b]=window.__STANDINGS_FIXTURE__.groups[1].rows;
       a.tied=false; a.qualification.position='advance'; b.tied=false; b.rank=2;
+      window.__STANDINGS_FIXTURE__.groups[1].tiebreakers = [
+        'Tie resolved by point difference.',
+        'Tie resolved by official committee decision after the tournament organisers reviewed the tied positions.',
+      ];
       window.__advanceFeed(31000)`);
     await waitFor('document.querySelector("tbody tr[data-qualification=advance]")');
+    assert.equal(await evaluate('document.querySelectorAll(".matches-standings__table + .matches-standings__tiebreakers li .icon").length'), 2);
     assert.equal(await evaluate('document.querySelector("tbody tr") === window.__keptStandingsRow'), true);
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');
     assert.equal(await evaluate('window.__standingsRequests'), calls + 2);

@@ -10,6 +10,13 @@ const rules = {
   chess: [['scored', 'wins'], 4],
 };
 
+const explanations = {
+  headToHead: 'head-to-head result',
+  difference: 'point difference',
+  scored: 'total board points',
+  wins: 'team-match wins',
+};
+
 function headToHead(group, tied) {
   if (tied.length !== 2) return null;
   const [a, b] = tied;
@@ -34,6 +41,7 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
   const tables = [];
   const applied = new Set();
   for (const [key, group] of groups) {
+    const tiebreakers = new Set();
     const [ranking, defaultCutoff] = rules[group.sport];
     const cutoff = group.sport === 'badminton' && group.competitionKey === 'mixed-doubles' ? 4 : defaultCutoff;
     const { win: winPoints, loss: lossPoints, draw: drawPoints } = STANDINGS_POINTS[group.sport];
@@ -61,6 +69,8 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
       if (group.incomplete || tied.some(({ played }) => played === 0) || candidates.length !== 1) return [tied];
       const selected = candidates[0];
       applied.add(selected);
+      const reason = selected.reasons?.size === 1 ? [...selected.reasons][0] : null;
+      tiebreakers.add(reason || 'Tie resolved by official committee decision.');
       return [...selected.entries].sort((a, b) => a.order - b.order).map(({ teamId }) => [records.get(teamId)]);
     }
 
@@ -70,7 +80,13 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
       if (!criterion) return resolve(tied);
       const value = criterion === 'headToHead' ? headToHead(group, tied) : (row) => row[criterion];
       if (!value || tied.some((row) => value(row) == null)) return resolve(tied);
-      return partition(tied, value).flatMap((bucket) => rank(bucket, index + 1));
+      const buckets = partition(tied, value);
+      if (buckets.length > 1) {
+        const label = group.sport === 'futsal' && criterion === 'difference' ? 'goal difference'
+          : group.sport === 'futsal' && criterion === 'scored' ? 'total goals scored' : explanations[criterion];
+        tiebreakers.add(`Tie resolved by ${label}.`);
+      }
+      return buckets.flatMap((bucket) => rank(bucket, index + 1));
     }
 
     const order = partition([...records.values()], (row) => row.points).flatMap((bucket) => rank(bucket));
@@ -89,7 +105,8 @@ export function calculateStandings({ groups, resolutions, unavailable }, teams) 
         qualification: { position: !group.incomplete && group.games.length > 0 && settledPosition ? slot : null, confirmed: false },
       }));
     });
-    tables.push({ sport: group.sport, competitionKey: group.competitionKey, groupId: group.groupId, state: 'provisional', incomplete: group.incomplete, rows });
+    tables.push({ sport: group.sport, competitionKey: group.competitionKey, groupId: group.groupId, state: 'provisional', incomplete: group.incomplete, rows,
+      ...(tiebreakers.size && { tiebreakers: [...tiebreakers] }) });
   }
   tables.sort((a, b) => groupKey(a.sport, a.competitionKey, a.groupId).localeCompare(groupKey(b.sport, b.competitionKey, b.groupId), 'en'));
   const issues = [...resolutions.values()].filter((entry) => !entry.invalid && !applied.has(entry)).map((entry) => ({
