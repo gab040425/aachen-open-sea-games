@@ -4,6 +4,7 @@ import useMatches from '../../components/Matches/useMatches';
 import MatchesSync from '../../components/Matches/MatchesSync';
 import { MatchesState, MatchScore, MatchStatusBadge, MatchTeam, MatchVenueTime, matchWinner, TeamLineup } from '../../components/Matches/MatchComponents';
 import { MATCH_SPORTS, findMatch, matchCompetition, validCompetition } from '../../data/matches';
+import { isMatchScore } from '../../data/matches-contract';
 import './Matches.css';
 
 function CompletedSets({ match }) {
@@ -14,7 +15,7 @@ function CompletedSets({ match }) {
 
   const sets = scoring.sets;
   if (!sets.every((set, index) => set?.number === index + 1 &&
-      [set.scoreA, set.scoreB].every(score => Number.isInteger(score) && score >= 0))) return null;
+      [set.scoreA, set.scoreB].every(score => isMatchScore(score, sport)))) return null;
 
   return (
     <ol className="battle-page__sets" aria-label="Completed set scores">

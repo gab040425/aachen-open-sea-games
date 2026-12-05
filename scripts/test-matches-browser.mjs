@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -533,12 +533,12 @@ try {
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard'), true);
 
     await evaluate(`window.__ACOP_TEST_ERROR__ = false;
-      Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109.5, status: 'FINISHED', referee: 'Committee' });
+      Object.assign(window.__ACOP_TEST_MATCHES__[5], { scoreA: 109, status: 'FINISHED', referee: 'Committee' });
       window.__advanceFeed(30001)`);
     await waitFor('window.__keptCard.querySelector(".matches-status--finished")');
     assert.equal(await evaluate('document.querySelector("[data-match-id=TEST05] a") === window.__keptCard && document.activeElement === window.__keptCard'), true);
     assert.equal(await evaluate('scrollY === window.__feedScroll && window.__scrolls.length === window.__feedScrollCalls'), true);
-    assert.equal(await evaluate('window.__keptCard.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 109.5 to 1');
+    assert.equal(await evaluate('window.__keptCard.querySelector(".matches-score").getAttribute("aria-label")'), 'Score: 109 to 1');
     assert.equal(await evaluate('window.__keptCard.querySelector(".matches-referee").textContent'), 'Referee: Committee');
     assert.match(await evaluate('document.querySelector(".matches-day-selector [aria-pressed=true]").textContent'), /Day 1/);
     assert.equal(await evaluate('document.querySelector(".matches-sport-selector [aria-pressed=true]").textContent'), 'Volleyball');
@@ -550,16 +550,16 @@ try {
     assert.equal(await evaluate('document.querySelector(".battle-page__metadata .matches-referee").textContent'), 'Referee: Committee');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".battle-page__metadata .matches-referee > span")).color'), 'rgb(245, 240, 229)');
     assert.equal(await evaluate('window.__feedRequests'), 4);
-    await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21.25;
+    await evaluate(`window.__ACOP_TEST_MATCHES__[5].scoreB = 21;
       window.__ACOP_TEST_MATCHES__[5].teamA.players[1].isCaptain = false;
       window.__advanceFeed(30001)`);
-    await waitFor('document.querySelector(".battle-page__scoreboard .matches-score")?.getAttribute("aria-label") === "Score: 109.5 to 21.25"');
+    await waitFor('document.querySelector(".battle-page__scoreboard .matches-score")?.getAttribute("aria-label") === "Score: 109 to 21"');
     assert.equal(await evaluate('location.pathname'), '/matches/TEST05');
     assert.equal(await evaluate('document.querySelector(".battle-page__captain")'), null);
     await evaluate('window.__keptSync = document.querySelector(".matches-sync time").dateTime; window.__FEED_STALE = true; window.__advanceFeed(30001)');
     await waitFor('document.querySelector(".matches-sync__warning").textContent.includes("outdated")');
     assert.equal(await evaluate('document.querySelector(".matches-sync time").dateTime'), await evaluate('window.__keptSync'));
-    assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard .matches-score").getAttribute("aria-label")'), 'Score: 109.5 to 21.25');
+    assert.equal(await evaluate('document.querySelector(".battle-page__scoreboard .matches-score").getAttribute("aria-label")'), 'Score: 109 to 21');
     await evaluate('window.__FEED_STALE = false; window.__ACOP_TEST_MATCHES__.splice(5, 1); window.__advanceFeed(30001)');
     await waitFor('document.querySelector(".matches-state")?.textContent.includes("Match not found")');
     assert.equal(await evaluate('document.querySelector(".matches-sync__warning").textContent'), '');

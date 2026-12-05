@@ -35,8 +35,9 @@ export function matchReferees(match) {
   }
   return [text(match.referee) ? match.referee : 'Undetermined'];
 }
-export const isMatchScore = (value) => Number.isFinite(value) && value >= 0;
-const score = (value) => value == null || isMatchScore(value);
+export const isMatchScore = (value, sport) => typeof value === 'number' && value >= 0 &&
+  value <= 1_000_000 && Number.isInteger(sport === 'chess' ? value * 2 : value);
+const score = (value, sport) => value == null || isMatchScore(value, sport);
 const player = (value) => text(value?.id) && text(value.name) && typeof value.isCaptain === 'boolean';
 const team = (value) => text(value?.id) && text(value.name) &&
   (value.logo === undefined || text(value.logo)) &&
@@ -51,7 +52,7 @@ export function validateMatches(matches) {
         ![1, 2].includes(match.day) || !isMatchTimestamp(match.scheduledAt) ||
         tournamentDay(match.scheduledAt) !== match.day || !text(match.stage) || !text(match.court) ||
         !team(match.teamA) || !team(match.teamB) || match.teamA.id === match.teamB.id ||
-        !score(match.scoreA) || !score(match.scoreB)) {
+        !score(match.scoreA, match.sport) || !score(match.scoreB, match.sport)) {
       throw new Error('Invalid matches response');
     }
     ids.add(match.matchId);

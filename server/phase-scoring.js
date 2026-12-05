@@ -1,5 +1,7 @@
 ﻿import { MATCH_SPORTS } from '../src/data/matches-contract.js';
 
+import { parseSheetScore } from './matches-validation.js';
+
 export const PHASE_TABS = {
   Groups: ['sport', 'competition_key', 'group_id', 'team_id'],
   MatchSets: ['match_id', 'set_number', 'score_A', 'score_B'],
@@ -47,26 +49,15 @@ function setResult(match, stage, records) {
   const group = stage === 'GROUP';
   const maxSets = group ? (volley ? 2 : 1) : volley && stage === 'FINAL' ? 5 : 3;
   const sets = [...records].sort((a, b) => a.number - b.number);
-  const targetWins = 2;
   let a = 0;
   let b = 0;
   for (const [index, set] of sets.entries()) {
     if (set.number !== index + 1 || set.number > maxSets) return { invalid: set };
-    if (!volley && (Math.max(set.scoreA, set.scoreB) > 30 ||
-        (!group && (Math.max(a, b) >= targetWins || !badmintonKnockout(set))))) return { invalid: set };
     a += Number(set.scoreA > set.scoreB);
     b += Number(set.scoreB > set.scoreA);
   }
-  // FINISHED volleyball matches can end at the time limit with any valid set count.
-  if (!volley && !group && Math.max(a, b) !== targetWins) return { incomplete: true };
   const display = !volley && group ? [sets[0].scoreA, sets[0].scoreB] : [a, b];
   return { sets, display, pointDifference: sets.reduce((sum, set) => sum + set.scoreA - set.scoreB, 0) };
-}
-
-function badmintonKnockout({ scoreA, scoreB }) {
-  const high = Math.max(scoreA, scoreB);
-  const low = Math.min(scoreA, scoreB);
-  return high === 21 ? low <= 19 : high === 30 ? low >= 28 && low < 30 : high > 21 && high - low === 2;
 }
 
 export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIssue }) {
@@ -120,10 +111,10 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
     const [matchId, number, a, b] = Array.isArray(cells) ? cells : [];
     const match = matchesById.get(id(matchId));
     if (match && match.status !== 'FINISHED') continue;
-    const set = { number: integer(number), scoreA: integer(a), scoreB: integer(b), row };
+    const set = { number: integer(number), scoreA: parseSheetScore(a, match?.sport), scoreB: parseSheetScore(b, match?.sport), row };
     const seen = setsByMatch.get(match?.matchId) ?? [];
     if (!match || !setSports.includes(match.sport) || !nonnegativeInteger(set.number) || !set.number ||
-        !nonnegativeInteger(set.scoreA) || !nonnegativeInteger(set.scoreB) ||
+        !Number.isFinite(set.scoreA) || !Number.isFinite(set.scoreB) ||
         seen.some(({ number }) => number === set.number)) {
       issue('MatchSets', row, 'set', 'Enter a unique numbered set with valid scores for a finished match.');
       if (match && setSports.includes(match.sport)) invalidSets.add(match.matchId);
@@ -218,9 +209,9 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
     const scoredBySet = setSports.includes(match.sport);
     const result = setResult(match, stage, setsByMatch.get(match.matchId));
     let invalid = invalidSets.has(match.matchId);
-    if (result.invalid || result.incomplete) {
+    if (result.invalid) {
       invalid = true;
-      issue('MatchSets', result.invalid?.row ?? setsByMatch.get(match.matchId)?.[0].row, 'set-sequence', 'Check set numbers, scores and completion for this stage.');
+      issue('MatchSets', result.invalid.row, 'set-sequence', 'Use consecutive set numbers within the limit for this stage.');
     }
     if (result.sets && !invalid) {
       details.sets = result.sets.map(({ row: sourceRow, ...set }) => set);
@@ -230,20 +221,15 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
     }
     const [a, b] = !invalid && result.display ? result.display : [match.scoreA, match.scoreB];
     const complete = match.status === 'FINISHED';
-    const invalidGroupFallback = group && scoredBySet && !result.sets &&
-      (![a, b].every(nonnegativeInteger) || (match.sport === 'volleyball' ? a + b > 2 : Math.max(a, b) > 30));
-    if (complete && (a == null || b == null || (stage === 'GROUP' && match.sport === 'basketball' && a === b) ||
-        invalidGroupFallback || (match.sport === 'chess' &&
-          (a < 0 || b < 0 || !Number.isInteger(a * 2) || !Number.isInteger(b * 2) || a + b !== 4)))) {
+    if (complete && !invalid && (a == null || b == null)) {
       invalid = true;
-      issue('Matches', row, 'completed-result', 'Check the completed score against the rules for this sport and stage.');
+      issue('Matches', row, 'completed-result', 'Record both scores or valid set results for this finished match.');
     }
     if (complete && group) {
       if (invalid) group.incomplete = true;
       else {
         const pointDifference = scoredBySet ? result.pointDifference : a - b;
         group.games.push({ teamA: match.teamA.id, teamB: match.teamB.id, a, b, pointDifference });
-        if (scoredBySet && !result.sets) group.incomplete = true;
       }
     }
     if (winner || invalidWinner) {
@@ -253,8 +239,7 @@ export function parsePhaseData({ matches, teamIds, matchRows, tabs = {}, readIss
       } else details.officialWinnerId = winner;
     }
     if (!invalid && complete && stage !== 'GROUP' && a != null && a === b && !details.officialWinnerId) details.winnerUnresolved = true;
-    // A legacy aggregate can remain visible even when the outcome cannot be verified.
-    if (complete && !invalid && validGroup && (!scoredBySet || stage === 'GROUP' || details.sets)) {
+    if (complete && !invalid && validGroup) {
       if (details.officialWinnerId) details.winnerId = details.officialWinnerId;
       else if (a !== b) details.winnerId = a > b ? match.teamA.id : match.teamB.id;
     }

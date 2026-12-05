@@ -31,7 +31,7 @@ const expectedCells = {
   timestamp: ['December 5–6, 2026 Berlin date/time', 'number (Sheets serial) or explicit-offset ISO string'],
   stage: ['Nonempty stage label', 'string or finite number'],
   court: ['Nonempty court label', 'string or finite number'],
-  score: ['Nonnegative finite score or blank', 'number, numeric string or blank'],
+  score: ['0 to 1,000,000 in whole points (half-points also allowed for chess), or blank', 'number, numeric string or blank'],
   status: [MATCH_STATUSES.join(' | '), 'string'],
 };
 const knownDropdownValues = new Set([
@@ -65,11 +65,11 @@ function timestamp(value) {
   if (isMatchTimestamp(iso)) return iso;
 }
 
-function score(value) {
+export function parseSheetScore(value, sport) {
   if (blank(value)) return undefined;
   if (typeof value !== 'number' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text(value))) return NaN;
   const number = Number(value);
-  return isMatchScore(number) ? number : NaN;
+  return isMatchScore(number, sport) ? number : NaN;
 }
 
 function safeLogo(value) {
@@ -95,7 +95,7 @@ export function validateWorkbook({ timezone, valueRanges }) {
     const cell = column ? String.fromCharCode(65 + index) + row : undefined;
     issues.push({
       severity, tab, row, column, cell, rule, message,
-      ...(severity === 'error' && {
+      ...((severity === 'error' || severity === 'feature-error') && {
         received: diagnosticValue(received, column),
         ...(matchId != null && { matchId: diagnosticValue(matchId, 'match_id').value }),
         ...(expected && { expected: { value: expected[0], type: expected[1] } }),
@@ -135,7 +135,8 @@ export function validateWorkbook({ timezone, valueRanges }) {
         if (Array.isArray(cells) && cells.slice(0, headers.length).every(blank)) continue;
         if (tab === 'Players' && Array.isArray(cells) && cells[3] === false && cells.slice(0, 3).every(blank)) continue;
         counts[tab.toLowerCase()]++;
-        const invalidIndex = Array.isArray(cells) ? cells.slice(0, headers.length).findIndex((value) => !scalar(value)) : null;
+        const invalidIndex = Array.isArray(cells) ? cells.slice(0, headers.length).findIndex((value, index) =>
+          !(tab === 'Matches' && (index === 8 || index === 9)) && !scalar(value)) : null;
         if (invalidIndex !== -1) {
           issue('error', tab, row, invalidIndex, 'row-shape', 'Invalid Sheets rows. Enter ordinary cell values in the required columns.',
             invalidIndex === null ? cells : cells[invalidIndex], tab === 'Matches' && Array.isArray(cells) ? cells[0] : null);
@@ -225,16 +226,18 @@ export function validateWorkbook({ timezone, valueRanges }) {
     const stage = label(rawStage);
     const court = label(rawCourt);
     const status = text(rawStatus).toUpperCase();
-    const scoreA = score(rawScoreA);
-    const scoreB = score(rawScoreB);
+    const scoreA = parseSheetScore(rawScoreA, sport);
+    const scoreB = parseSheetScore(rawScoreB, sport);
     if (!MATCH_SPORTS.some(({ id }) => id === sport)) check.error(1, 'sport', 'Invalid match: use volleyball, basketball, futsal, badminton, or chess.');
     if (teamAId && teamAId === teamBId) check.error(3, 'distinct-teams', 'Invalid match: choose a different team for each side.');
     if (!['1', '2'].includes(label(rawDay)) || (day && day !== Number(label(rawDay)))) check.error(4, 'day', 'Invalid match: enter day 1 or 2 and match the Berlin date.');
     if (!day) check.error(5, 'timestamp', 'Invalid match: use December 5 or 6, 2026 Berlin date/time, or ISO date/time with an explicit offset.');
     if (!stage) check.error(6, 'stage', 'Invalid match: enter the stage label.');
     if (!court) check.error(7, 'court', 'Invalid match: enter the court label.');
-    if (Number.isNaN(scoreA)) check.error(8, 'score', 'Invalid match: enter a finite nonnegative score or leave it blank.');
-    if (Number.isNaN(scoreB)) check.error(9, 'score', 'Invalid match: enter a finite nonnegative score or leave it blank.');
+    for (const [index, value] of [[8, scoreA], [9, scoreB]]) {
+      if (Number.isNaN(value)) issue('feature-error', 'Matches', row, index, 'score',
+        'Enter a score from 0 to 1,000,000 in whole points (half-points are allowed for chess), or leave it blank.', cells[index], matchId);
+    }
     if (!MATCH_STATUSES.includes(status)) check.error(10, 'status', 'Invalid match: use UPCOMING, LIVE, FINISHED, POSTPONED, or CANCELLED.');
     if (status === 'FINISHED' && (scoreA === undefined || scoreB === undefined)) {
       check.warn(scoreA === undefined ? 8 : 9, 'missing-final-score', 'Check whether both final scores should be recorded.');
@@ -244,8 +247,8 @@ export function validateWorkbook({ timezone, valueRanges }) {
     const teamB = teams.get(teamBId);
     if (check.valid && teamA && teamB) matches.push({
       matchId, sport, teamA, teamB, day, scheduledAt, stage, court, status,
-      ...(scoreA === undefined ? {} : { scoreA }),
-      ...(scoreB === undefined ? {} : { scoreB }),
+      ...(isMatchScore(scoreA, sport) ? { scoreA } : {}),
+      ...(isMatchScore(scoreB, sport) ? { scoreB } : {}),
     });
   }
 

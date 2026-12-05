@@ -110,7 +110,7 @@ test('Sheets adapter and serverless API with simulated Google responses', async 
       [(data) => { data.valueRanges[1].values[2][0] = 'orphan'; }, /Invalid player/],
       [(data) => { data.valueRanges[1].values[2][3] = 'yes'; }, /Invalid player/],
       ...[[1, 'tennis'], [2, 'unknown'], [4, '3'], [4, 2], [5, '2026-12-04T10:00:00Z'], [5, '12/05/2026'], [5, '2026-02-30T09:00:00Z'],
-        [8, 'oops'], [9, -1], [10, 'unknown']].map(([index, value]) => [
+        [10, 'unknown']].map(([index, value]) => [
           (data) => { data.valueRanges[2].values[2][index] = value; }, /Invalid match/,
         ]),
     ];

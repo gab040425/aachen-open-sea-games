@@ -93,7 +93,7 @@ test('finished volleyball uses the PIC’s recorded sets even when time limits s
 
 test('volleyball rejects malformed set rows and stage overflows without losing unrelated results', () => {
   const cases = [
-    ...[-1, 1.5, 'bad', NaN, Infinity, null].map(value => ['FINAL', [[1, value, 0]]]),
+    ...[-1, 1.5, 1_000_001, 'bad', NaN, Infinity, null].map(value => ['FINAL', [[1, value, 0]]]),
     ['FINAL', [[0, 1, 0]]],
     ['FINAL', [[2, 1, 0]]],
     ['FINAL', [[1, 1, 0], [1, 2, 0]]],
@@ -161,24 +161,29 @@ test('other sports retain their qualification slots', () => {
   }
 });
 
-test('mixed doubles validates best-of-three semifinals and rejects quarterfinals and invalid deuce scores', () => {
+test('mixed doubles accepts reported set scores and retains structural stage validation', () => {
   const games = ['semi', 'quarter', 'deuce'].map(id => match(id, 'badminton', 'A', 'B', null, null));
   const result = process(games, [
     sheetMatch(games[0], 'SEMIFINAL', 'mixed-doubles', ''),
     sheetMatch(games[1], 'QUARTERFINAL', 'mixed-doubles', ''),
     sheetMatch(games[2], 'FINAL', 'mixed-doubles', ''),
   ], {
-    sets: [['semi', 1, 30, 29], ['semi', 2, 19, 21], ['semi', 3, 22, 20],
-      ['deuce', 1, 21, 20], ['deuce', 2, 21, 15]],
+    sets: [['semi', 1, 35, 32], ['semi', 2, 15, 12], ['semi', 3, 1_000_000, 1_000_000],
+      ['deuce', 1, 8, 5]],
   });
   assert.deepEqual(result.matches.map(({ scoreA, scoreB, scoring }) => [scoreA, scoreB, scoring?.winnerId]), [
-    [2, 1, 'A'], [null, null, undefined], [null, null, undefined],
+    [2, 0, 'A'], [null, null, undefined], [1, 0, 'A'],
   ]);
   assert.ok(result.issues.some(({ rule }) => rule === 'classification'));
-  assert.ok(result.issues.some(({ rule }) => rule === 'set-sequence'));
+  assert.ok(!result.issues.some(({ rule }) => rule === 'set-sequence'));
 });
 
 test('basketball point difference and futsal head-to-head, goal difference and goals scored', () => {
+  const tie = match('tied', 'basketball', 'A', 'B', 1_000_000, 1_000_000);
+  const tied = process([tie], [sheetMatch(tie)], { groups: group('basketball', 'open', ['A', 'B']) });
+  assert.deepEqual(tied.issues, []);
+  assert.equal(tied.matches[0].scoring.winnerId, undefined);
+  assert.deepEqual(tied.standings[0].rows.map(({ played, wins, losses, points }) => [played, wins, losses, points]), [[1, 0, 0, 0], [1, 0, 0, 0]]);
   const basket = [match('b1','basketball','A','C',10,1),match('b2','basketball','B','D',12,10)];
   const table = process(basket, basket.map((m) => sheetMatch(m)), { groups: group('basketball') }).standings[0];
   assert.deepEqual(table.rows.slice(0,2).map(({ team, points }) => [team.id, points]), [['A',1],['B',1]]);
@@ -193,8 +198,8 @@ test('basketball point difference and futsal head-to-head, goal difference and g
 
 test('chess board totals, official tied knockout winner, and invalid winner isolation', () => {
   const games = [
-    match('c1','chess','A','B',2.5,1.5), match('c2','chess','C','D',4,0),
-    match('c3','chess','E','F',1.25,2.75), match('c4','chess','A','C',2,2),
+    match('c1','chess','A','B',2.5,1.5), match('c2','chess','C','D',6,0),
+    match('c3','chess','E','F',null,2.5), match('c4','chess','A','C',2,2),
     match('c5','chess','A','C',2,2), match('c6','chess','A','C',3,1),
     match('f','futsal','A','C',2,2),
   ];
@@ -231,7 +236,7 @@ test('winner metadata excludes unfinished, incomplete, unclassified and invalid 
     groups: group('volleyball'),
     sets: [['partial', 1, 20, null]],
   });
-  assert.ok(result.matches.every(m => !m.scoring?.winnerId));
+  assert.deepEqual(result.matches.filter(m => m.scoring?.winnerId).map(m => m.matchId), ['bad-fallback', 'no-breakdown']);
   assert.equal(result.matches[6].scoreA, 2);
 });
 

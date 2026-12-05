@@ -6,6 +6,7 @@ import { getMatchesSnapshot } from '../src/data/matches.js';
 import { validateMatches } from '../src/data/matches-contract.js';
 import { inspectSheetMatches } from '../server/matches-sheets.js';
 import { validateWorkbook } from '../server/matches-validation.js';
+import { createSnapshotHandler, createTournamentCache } from '../server/tournament-snapshot.js';
 import { runValidation } from './validate-matches.mjs';
 import { fixtureRanges, isMetadataRequest, metadataResponse } from './matches-test-fixtures.mjs';
 
@@ -35,9 +36,10 @@ test('reports multiple cells without copying raw values and ignores unrelated co
   invalid[8] = -1;
   invalid[10] = 'unknown';
   const report = validateWorkbook({ timezone: 'Europe/Berlin', valueRanges: fixtureRanges(rows) });
-  for (const location of ['Players:A4', 'Players:C4', 'Players:D4', 'Matches:A3', 'Matches:D3', 'Matches:F3', 'Matches:I3', 'Matches:K3']) {
+  for (const location of ['Players:A4', 'Players:C4', 'Players:D4', 'Matches:A3', 'Matches:D3', 'Matches:F3', 'Matches:K3']) {
     assert.ok(report.issues.some((issue) => issue.severity === 'error' && `${issue.tab}:${issue.cell}` === location), location);
   }
+  assert.ok(report.issues.some(({ severity, cell, rule }) => severity === 'feature-error' && cell === 'I3' && rule === 'score'));
   assert.ok(report.issues.some(({ cell, rule }) => cell === 'C3' && rule === 'invalid-logo'));
   assert.ok(report.issues.some(({ rule }) => rule === 'missing-lineup'));
   assert.doesNotMatch(JSON.stringify(report.issues), /privateRawValue|Fictional Player/);
@@ -110,15 +112,16 @@ test('populated match workflow crosses real validator, API cache and frontend fe
   let lastResponse;
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
-  const handler = createMatchesHandler({ env, authorize, cacheOptions: { now: () => time } });
+  const cache = createTournamentCache({ env, authorize, cacheOptions: { now: () => time } });
+  const handlers = new Map(['matches', 'standings'].map(field => [`/api/${field}`, createSnapshotHandler(cache, field)]));
   globalThis.fetch = async (url, options) => {
-    if (url === '/api/matches') {
+    if (handlers.has(url)) {
       const headers = new Headers();
       const res = {
         setHeader: (name, value) => headers.set(name, value),
         end: (body) => { lastResponse = new Response(body, { status: res.statusCode, headers }); },
       };
-      await handler({ method: 'GET' }, res);
+      await handlers.get(url)({ method: 'GET' }, res);
       return lastResponse;
     }
     assert.equal(options.headers.Authorization, 'Bearer fixture-token');
@@ -192,20 +195,20 @@ test('populated match workflow crosses real validator, API cache and frontend fe
 
   const lastGood = time;
   chess[8] = -2.5;
+  rows[2].find(([id]) => id === 'futsal-1')[8] = 9;
   let state = await refresh();
-  assert.equal(state.serverStale, true);
-  assert.equal(state.updatedAt, lastGood);
+  assert.equal(lastResponse.status, 200);
+  assert.equal(state.serverStale, false);
+  assert.ok(state.updatedAt > lastGood);
   assert.equal(current().status, 'FINISHED');
-  assert.equal(lastResponse.headers.get('X-Matches-Cache'), 'STALE');
-  const reads = sheetReads;
-  await refresh(5_000);
-  assert.equal(sheetReads, reads);
-  for (let i = 0; i < 2; i++) {
-    state = await refresh();
-    assert.equal(state.serverStale, true);
-    assert.equal(state.updatedAt, lastGood);
-    assert.equal(current().scoreA, 2);
-  }
+  assert.equal(current().scoreA, undefined);
+  assert.notEqual(lastResponse.headers.get('X-Matches-Cache'), 'STALE');
+  assert.equal(state.matches.find(({ matchId }) => matchId === 'futsal-1').scoreA, 9);
+  const standings = await fetch('/api/standings');
+  assert.equal(standings.status, 200);
+  assert.equal(standings.headers.get('X-Matches-Data-Updated-At'), new Date(state.updatedAt).toISOString());
+  assert.equal(standings.headers.get('X-Matches-Stale'), 'false');
+  assert.ok(Array.isArray((await standings.json()).groups));
   chess[8] = 7.5;
   state = await refresh();
   assert.equal(current().scoreA, 7.5);
@@ -259,18 +262,18 @@ test('logs actionable, redacted source cells and keeps the public validation res
     received: { value: 'COMPLETED', type: 'string' }, matchId: 'M01',
     expected: { value: 'UPCOMING | LIVE | FINISHED | POSTPONED | CANCELLED', type: 'string' },
   });
-  assert.deepEqual(issues.find(({ cell }) => cell === 'I3').received, { value: -2.5, type: 'number' });
   assert.deepEqual(issues.find(({ rule }) => rule === 'captain').received, { value: '[redacted]', type: 'string' });
   assert.doesNotMatch(JSON.stringify(logs), /sensitive-string|Fictional Player|fixture-token/);
 });
 
-test('normalizes fractional and integer scores without rounding and preserves blanks', () => {
-  function validateScore(value) {
+test('validates bounded whole scores and chess half points and preserves blanks', () => {
+  function validateScore(value, sport = 'chess') {
     const rows = tournamentRows();
+    rows[2][0][1] = sport;
     rows[2][0][8] = value;
     return validateWorkbook({ timezone: 'Europe/Berlin', valueRanges: fixtureRanges(rows) });
   }
-  const accepted = [0, 1, 0.5, 2.5, 7.5, 1.23456789];
+  const accepted = [0, 1, 0.5, 2.5, 7.5, 1_000_000];
   for (const expected of accepted) {
     for (const input of [expected, String(expected)]) {
       const result = validateScore(input);
@@ -282,10 +285,13 @@ test('normalizes fractional and integer scores without rounding and preserves bl
     const result = validateScore(input);
     assert.equal('scoreA' in validateMatches(result.matches)[0], false);
   }
-  for (const input of [-1, -0.5, '-2.5', 'not a score', NaN, Infinity, 'Infinity', true]) {
+  for (const input of [-1, -0.5, '-2.5', 'not a score', NaN, Infinity, 'Infinity', true, 1_000_001, 1.25, {}]) {
     const result = validateScore(input);
-    assert.ok(result.issues.some(({ rule, cell }) => rule === 'score' && cell === 'I2'));
+    assert.ok(result.issues.some(({ rule, cell, severity }) => rule === 'score' && cell === 'I2' && severity === 'feature-error'));
+    assert.equal(validateMatches(result.matches)[0].scoreA, undefined);
   }
+  assert.equal(validateScore(0.5, 'volleyball').matches[0].scoreA, undefined);
+  assert.equal(validateScore(1_000_000, 'volleyball').matches[0].scoreA, 1_000_000);
   const [match] = validateScore(2.5).matches;
   for (const scoreA of [-0.5, '2.5', NaN, Infinity]) {
     assert.throws(() => validateMatches([{ ...match, scoreA }]), /Invalid matches response/);
