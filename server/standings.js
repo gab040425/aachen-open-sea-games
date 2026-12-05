@@ -3,7 +3,7 @@
 import { STANDINGS_POINTS } from '../src/data/standings-points.js';
 
 const rules = {
-  volleyball: [['headToHead', 'difference'], 2],
+  volleyball: [['headToHead', 'difference'], 4],
   badminton: [['headToHead'], 2],
   basketball: [['difference'], 2],
   futsal: [['headToHead', 'difference', 'scored'], 2],
