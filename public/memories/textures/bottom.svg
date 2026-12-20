@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 24" preserveAspectRatio="none">
+  <filter id="tear" x="0" y="0" width="100%" height="100%" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".023 0" numOctaves="6" seed="8" stitchTiles="stitch" result="drift"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".37 0" numOctaves="2" seed="4" stitchTiles="stitch"/>
+    <feComposite in2="drift" operator="arithmetic" k2=".36" k3=".64"/>
+    <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 .5" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="38" xChannelSelector="A" yChannelSelector="R"/>
+  </filter>
+  <rect x="-48" y="-36" width="1632" height="48" filter="url(#tear)"/>
+</svg>

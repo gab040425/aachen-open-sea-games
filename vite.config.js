@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -7,6 +8,10 @@ const serverDirectories = [`${root}api/`, `${root}server/`];
 
 // Components use the .js extension, so tell Vite/esbuild to parse JSX in .js files.
 export default defineConfig({
+  define: {
+    __NEWSPAPER_IMAGE__: JSON.stringify(existsSync(root + 'public/memories/hero/newspaper.webp')
+      ? '/memories/hero/newspaper.webp' : null),
+  },
   plugins: [
     {
       name: 'matches-server-boundary',

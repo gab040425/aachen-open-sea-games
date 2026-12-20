@@ -8,6 +8,7 @@ const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'About', to: '/#about' },
   { label: 'Sports', to: '/#sports' },
+  { label: 'News', to: '/memories' },
   { label: 'Merchandise', to: '/merchandise/t-shirt', match: '/merchandise' },
   { label: 'Vendors', to: '/#vendors' },
   { label: 'FAQ', to: '/#faq' },

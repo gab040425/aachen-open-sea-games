@@ -1,0 +1,54 @@
+.memories-page .pic-interviews {
+  --pic-muted: color-mix(in srgb, var(--ink) 72%, var(--grey));
+  border-top: 4px double var(--ink);
+  padding-block: var(--space);
+
+  & header { text-align: center; }
+  & h2 { font-size: clamp(42px, 7vw, 90px); }
+  & header p, & .pic-note {
+    color: var(--pic-muted);
+    font: italic clamp(17px, 1.7vw, 21px)/1.4 var(--font-heading);
+    margin-top: 16px;
+    text-wrap: balance;
+  }
+  & article {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    gap: clamp(28px, 3.5vw, 48px);
+    align-items: start;
+    padding-top: var(--space);
+  }
+  & article + article { border-top: var(--rule); margin-top: var(--space); }
+  & article:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  & article:nth-of-type(even) figure { order: 1; }
+  & .media-frame { aspect-ratio: 3 / 4; }
+  & img { object-fit: cover; }
+  & figcaption {
+    margin-top: 12px;
+    font: 400 clamp(22px, 2.2vw, 30px)/1.15 var(--font-heading);
+    color: var(--ink);
+    text-align: left;
+  }
+  & figcaption span {
+    display: block;
+    margin-top: 6px;
+    color: var(--red);
+    font-weight: 600;
+    letter-spacing: .12em;
+  }
+  & h3 {
+    font-size: clamp(30px, 3.3vw, 46px);
+    font-style: italic;
+    line-height: 1.15;
+    color: var(--red);
+  }
+  & .pic-question { margin-top: 24px; line-height: 1.5; }
+  & .prose { margin-top: 12px; max-width: none; }
+  & .pic-note { font-size: 14px; margin-top: 32px; }
+
+  @media (max-width: 700px) {
+    & article, & article:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    & article:nth-of-type(even) figure { order: 0; }
+    & figure { width: min(72%, 260px); justify-self: center; }
+  }
+}

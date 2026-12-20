@@ -303,7 +303,7 @@ try {
     await evaluate('document.querySelector(".nav-toggle").click()');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".nav-links")).display'), 'flex');
     assert.deepEqual(await evaluate('[...document.querySelectorAll(".nav-links a")].map(link => link.textContent.trim())'),
-      ['Home', 'About', 'Sports', 'Merchandise', 'Vendors', 'FAQ', 'Organisers', 'Schedule & Results']);
+      ['Home', 'About', 'Sports', 'Memories', 'Merchandise', 'Vendors', 'FAQ', 'Organisers', 'Schedule & Results']);
     assert.equal(await evaluate('document.querySelector(".nav-matches").ariaCurrent'), 'location');
     assert.ok(await evaluate('Boolean(document.querySelector(".footer-links a[href*=instagram]"))'));
     await evaluate('document.querySelector(".nav-toggle").click()');
@@ -319,6 +319,12 @@ try {
     await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await evaluate(`document.querySelector('.nav-links a[href="/merchandise/t-shirt"]').click()`);
     await waitFor('location.pathname === "/merchandise/t-shirt"');
+    await evaluate(`document.querySelector('.nav-links a[href="/memories"]').click()`);
+    await waitFor('location.pathname === "/memories" && document.querySelectorAll(".memories-page .story").length === 9');
+    assert.equal(await evaluate('document.querySelector(".nav-links .active").textContent'), 'Memories');
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".memories-page .roll article a")].map(a => a.pathname)'),
+      ['/matches/V13', '/matches/B09', '/matches/F19', '/matches/MD19', '/matches/XD13', '/matches/C01']);
+    assert.ok(await evaluate(`document.querySelector('.memories-page .story a[href="/matches/C40"]') !== null`));
     await evaluate('document.querySelector(".nav-matches").click()');
     await waitFor('location.pathname === "/matches" && document.querySelector(".matches-state h2")?.textContent === "No matches scheduled"');
   });
@@ -673,6 +679,9 @@ try {
       ] }),
     }));
     await command('Page.navigate', { url: `${origin}matches` });
+    // The initial volleyball fixtures are on day one, even after the event.
+    await waitFor('document.querySelector(".matches-day-selector button")');
+    await evaluate('document.querySelector(".matches-day-selector button").click()');
     await waitFor('document.querySelector(".matches-match-card")');
     await evaluate(`window.__ACOP_TEST_MATCHES__.push(...${JSON.stringify(cases)});
       window.__advanceFeed(31000); document.querySelector("#matches-tab-knockouts").click()`);

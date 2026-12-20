@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+  <filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <!-- Fine pulp, elongated fibres and broader variations in the sheet. -->
+    <feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch" result="pulp"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".09 .54" numOctaves="3" seed="12" stitchTiles="stitch"/>
+    <feComposite in2="pulp" operator="arithmetic" k2=".28" k3=".72" result="fibres"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".012 .026" numOctaves="4" seed="7" stitchTiles="stitch"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues=".4 .45 .5 .54 .44 .57 .55 .5 .6 .52 .5"/>
+    </feComponentTransfer>
+    <feComposite in2="fibres" operator="arithmetic" k2=".34" k3=".66"/>
+    <feColorMatrix values="0 0 0 0 .19  0 0 0 0 .12  0 0 0 0 .06  2.8 0 0 0 -1.26"/>
+  </filter>
+  <rect width="100%" height="100%" filter="url(#paper)"/>
+</svg>

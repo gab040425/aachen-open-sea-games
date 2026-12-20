@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import ImageSlot from '../ImageSlot/ImageSlot';
 import Icon from '../Icon/Icon';
 import Countdown from '../Countdown/Countdown';
+import NewspaperCTA from '../NewspaperCTA/NewspaperCTA';
 import { onFrame } from '../../lib/ticker';
 import { nextHeroCountdown } from '../../data/countdowns';
 import './Hero.css';
@@ -73,6 +74,7 @@ export default function Hero() {
         <ImageSlot file="HeroFutsal-trim.png" className="cutout player-futsal" sizes="300px" eager />
         <ImageSlot file="HeroBasketball-trim.png" className="cutout player-basketball" sizes="300px" eager />
       </div>
+      <NewspaperCTA />
     </section>
   );
 }

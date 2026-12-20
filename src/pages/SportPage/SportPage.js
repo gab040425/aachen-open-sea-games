@@ -39,11 +39,6 @@ export default function SportPage() {
           <h1 className="title-lg">{sport.name}</h1>
           {sport.format && <p className="sport-page-format">{sport.format}</p>}
           <p className="muted">{sport.description}</p>
-          {/* Register button hidden until registration opens; the countdown stands in for it.
-          <div className="hero-actions">
-            <a href="#" className="btn btn-primary">Register for {sport.name} <Icon name="arrow" /></a>
-          </div>
-          */}
           {/* countdown and handbook button share one width, so they read as a single block */}
           <div className="sport-signup">
             <Countdown countdown={getCountdown('registration')} className="sport-countdown" />

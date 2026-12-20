@@ -227,12 +227,12 @@
     ]
   },
   "SportChess.jpg": {
-    "width": 1536,
-    "height": 1024,
+    "width": 5184,
+    "height": 3456,
     "widths": [
       400,
       800,
-      1536
+      1600
     ]
   },
   "SportFutsal.jpg": {

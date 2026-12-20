@@ -6,6 +6,7 @@ import merch from '../src/data/merch.js';
 
 const origin = 'https://www.aachenopen.de';
 const routes = [
+  { path: '/memories', title: 'Memories | Aachen Hackenberg Open: SEA Games 2026', description: 'The ACOP Chronicle revisits the champions, comebacks and community of 5–6 December 2026 in Aachen.' },
   { path: '/matches', title: 'Matches & Results | Aachen Hackenberg Open: SEA Games', description: 'Follow every match, every score, every victory. Tournament schedule and results for 5–6 December 2026.' },
   { path: '/', title: 'Aachen Hackenberg Open: SEA Games 2026', description: 'Three nations. One arena. Join Aachen Hackenberg Open: SEA Games on 5–6 December 2026 for sport, culture and community.' },
   ...sports.map(({ slug, name, description }) => ({ path: `/sports/${slug}`, title: `${name} | Aachen Hackenberg Open: SEA Games`, description })),
@@ -32,6 +33,8 @@ try {
     const target = path.join('dist', route.path.slice(1), 'index.html');
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, html);
+    // Vite preview resolves extensionless /memories to .html before its homepage fallback.
+    if (route.path === '/memories') await writeFile('dist/memories.html', html);
     console.log(`Prerendered ${route.path}`);
   }
 } finally {
