@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { memoriesMedia } from '../../data/memories/media';
 import Icon from '../Icon/Icon';
+import ResponsivePhoto from '../ImageSlot/ResponsivePhoto';
+import photos from '../../data/memories/image-manifest.json';
+
+const COVER_SIZES = '(max-width: 800px) 94vw, (max-width: 1280px) calc(54vw + 256px), min(74vw, 1328px)';
+const PHOTO_SIZES = '(max-width: 800px) 94vw, min(46vw, 800px)';
 
 const DEFAULT_ASPECT_RATIO = '4:3';
 const MIN_SWIPE_DISTANCE_PX = 40;
@@ -39,7 +44,9 @@ export function MediaContent({ item, ratio, eager }) {
     <video {...mediaProps} ref={videoRef} aria-label={alt} controls playsInline
       poster={poster || undefined} preload="none" />
   ) : (
-    <img {...mediaProps} alt={alt} loading={eager ? 'eager' : 'lazy'} />
+    <ResponsivePhoto {...mediaProps} variants={photos[src]} alt={alt}
+      sizes={eager ? COVER_SIZES : PHOTO_SIZES}
+      loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} />
   );
 }
 

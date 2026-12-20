@@ -1,0 +1,492 @@
+{
+  "/memories/hero/group-photo.webp": {
+    "base": "/memories/opt/hero/group-photo",
+    "width": 1553,
+    "height": 605,
+    "widths": [
+      800,
+      1200,
+      1553
+    ]
+  },
+  "/memories/volleyball-nord/team-celebration.jpg": {
+    "base": "/memories/opt/volleyball-nord/team-celebration",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-nord/spike.jpg": {
+    "base": "/memories/opt/volleyball-nord/spike",
+    "width": 4128,
+    "height": 5160,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-nord/block-at-net.jpg": {
+    "base": "/memories/opt/volleyball-nord/block-at-net",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-nord/overhead-set.jpg": {
+    "base": "/memories/opt/volleyball-nord/overhead-set",
+    "width": 5184,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-nord/net-contest.jpg": {
+    "base": "/memories/opt/volleyball-nord/net-contest",
+    "width": 3200,
+    "height": 4000,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-nord/team-huddle.jpg": {
+    "base": "/memories/opt/volleyball-nord/team-huddle",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/duel.jpg": {
+    "base": "/memories/opt/futsal/duel",
+    "width": 6000,
+    "height": 4000,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/attack.jpg": {
+    "base": "/memories/opt/futsal/attack",
+    "width": 1616,
+    "height": 1080,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/pre-match-meeting.jpg": {
+    "base": "/memories/opt/futsal/pre-match-meeting",
+    "width": 6000,
+    "height": 4000,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/defend.jpg": {
+    "base": "/memories/opt/futsal/defend",
+    "width": 1616,
+    "height": 1080,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/forward-run.jpg": {
+    "base": "/memories/opt/futsal/forward-run",
+    "width": 5184,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/futsal/goalmouth-challenge.jpg": {
+    "base": "/memories/opt/futsal/goalmouth-challenge",
+    "width": 5184,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/badminton/rally-from-sideline.jpg": {
+    "base": "/memories/opt/badminton/rally-from-sideline",
+    "width": 1614,
+    "height": 1076,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/badminton/receiving-pair.jpg": {
+    "base": "/memories/opt/badminton/receiving-pair",
+    "width": 5184,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/badminton/serving-pair.jpg": {
+    "base": "/memories/opt/badminton/serving-pair",
+    "width": 6192,
+    "height": 4128,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/badminton/court-wide-view.jpg": {
+    "base": "/memories/opt/badminton/court-wide-view",
+    "width": 5184,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/chess/players-at-board.jpg": {
+    "base": "/memories/opt/chess/players-at-board",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/chess/player-at-board.jpg": {
+    "base": "/memories/opt/chess/player-at-board",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/chess/players-smiling.jpg": {
+    "base": "/memories/opt/chess/players-smiling",
+    "width": 3300,
+    "height": 4125,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/basketball/shot-at-rim.jpg": {
+    "base": "/memories/opt/basketball/shot-at-rim",
+    "width": 6192,
+    "height": 3483,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/basketball/ball-above-rim.jpg": {
+    "base": "/memories/opt/basketball/ball-above-rim",
+    "width": 6192,
+    "height": 3483,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/basketball/possession-contest.jpg": {
+    "base": "/memories/opt/basketball/possession-contest",
+    "width": 6192,
+    "height": 3483,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/basketball/contested-shot.jpg": {
+    "base": "/memories/opt/basketball/contested-shot",
+    "width": 6192,
+    "height": 3483,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-fightback/attack-against-block.jpg": {
+    "base": "/memories/opt/volleyball-fightback/attack-against-block",
+    "width": 6192,
+    "height": 4128,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/volleyball-fightback/block-at-net.jpg": {
+    "base": "/memories/opt/volleyball-fightback/block-at-net",
+    "width": 1588,
+    "height": 894,
+    "widths": [
+      400,
+      800,
+      1200,
+      1588
+    ]
+  },
+  "/memories/volleyball-fightback/team-huddle.jpg": {
+    "base": "/memories/opt/volleyball-fightback/team-huddle",
+    "width": 6192,
+    "height": 3483,
+    "widths": [
+      400,
+      800,
+      1200,
+      1600
+    ]
+  },
+  "/memories/preparation/committee-bonding.jpg": {
+    "base": "/memories/opt/preparation/committee-bonding",
+    "width": 4608,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/preparation/banner-setup.jpg": {
+    "base": "/memories/opt/preparation/banner-setup",
+    "width": 5504,
+    "height": 4128,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/preparation/net-setup.jpg": {
+    "base": "/memories/opt/preparation/net-setup",
+    "width": 5504,
+    "height": 4128,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/preparation/committee-gathering.jpg": {
+    "base": "/memories/opt/preparation/committee-gathering",
+    "width": 2640,
+    "height": 1980,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/preparation/crew-portrait.jpg": {
+    "base": "/memories/opt/preparation/crew-portrait",
+    "width": 5332,
+    "height": 3999,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/spectators/supporters-applauding.jpg": {
+    "base": "/memories/opt/spectators/supporters-applauding",
+    "width": 4608,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/spectators/malaysian-flag.jpg": {
+    "base": "/memories/opt/spectators/malaysian-flag",
+    "width": 3999,
+    "height": 3999,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/spectators/courtside-reactions.jpg": {
+    "base": "/memories/opt/spectators/courtside-reactions",
+    "width": 2275,
+    "height": 1706,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/vendors/group-dining.jpg": {
+    "base": "/memories/opt/vendors/group-dining",
+    "width": 4608,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/vendors/geprek-semarangan.jpg": {
+    "base": "/memories/opt/vendors/geprek-semarangan",
+    "width": 6000,
+    "height": 4000,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/vendors/noodle-bowls.jpg": {
+    "base": "/memories/opt/vendors/noodle-bowls",
+    "width": 4608,
+    "height": 3456,
+    "widths": [
+      400,
+      800,
+      1200
+    ]
+  },
+  "/memories/winners/nord.jpg": {
+    "base": "/memories/opt/winners/nord",
+    "width": 6000,
+    "height": 4000,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/winners/koln-ambyar.jpg": {
+    "base": "/memories/opt/winners/koln-ambyar",
+    "width": 3720,
+    "height": 2790,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/winners/joget-bonito.jpg": {
+    "base": "/memories/opt/winners/joget-bonito",
+    "width": 1440,
+    "height": 1080,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/winners/bkt.jpg": {
+    "base": "/memories/opt/winners/bkt",
+    "width": 1616,
+    "height": 1080,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/winners/trio-kwek-kwek.jpg": {
+    "base": "/memories/opt/winners/trio-kwek-kwek",
+    "width": 3188,
+    "height": 2391,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/winners/asv.jpg": {
+    "base": "/memories/opt/winners/asv",
+    "width": 5065,
+    "height": 3799,
+    "widths": [
+      400,
+      800
+    ]
+  },
+  "/memories/pics/chew-zi-jie.jpg": {
+    "base": "/memories/opt/pics/chew-zi-jie",
+    "width": 2653,
+    "height": 3538,
+    "widths": [
+      320,
+      640,
+      960
+    ]
+  },
+  "/memories/pics/riovalen-wijaya.jpg": {
+    "base": "/memories/opt/pics/riovalen-wijaya",
+    "width": 1586,
+    "height": 2114,
+    "widths": [
+      320,
+      640,
+      960
+    ]
+  },
+  "/memories/pics/khoa-minh.jpg": {
+    "base": "/memories/opt/pics/khoa-minh",
+    "width": 3096,
+    "height": 4128,
+    "widths": [
+      320,
+      640,
+      960
+    ]
+  }
+}

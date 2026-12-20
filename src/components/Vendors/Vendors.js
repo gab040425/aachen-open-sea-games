@@ -2,11 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../Icon/Icon';
 import SectionLabel from '../SectionLabel/SectionLabel';
 import vendors, { vendorSection } from '../../data/vendors';
+import manifest from '../../data/image-manifest.json';
+import ResponsivePhoto from '../ImageSlot/ResponsivePhoto';
 import './Vendors.css';
 
-function MenuPoster({ vendor, source, onError }) {
+function MenuPoster({ vendor, source, onError, enlarged = false }) {
+  const file = source?.split('/').pop();
+  const info = manifest[file];
+  const variants = info && { ...info, base: '/images/opt/' + file.replace(/\.[^.]+$/, '') };
   return source
-    ? <img src={source} alt={vendor.alt} onError={() => onError(source)} />
+    ? <ResponsivePhoto src={source} variants={variants} alt={vendor.alt}
+        sizes={enlarged ? undefined : 'min(100vw, 410px)'}
+        loading={enlarged ? 'eager' : 'lazy'} onError={() => onError(source)} />
     : <span className="vendors-menu__placeholder">{vendorSection.menuPlaceholder}</span>;
 }
 
@@ -16,6 +23,7 @@ function MenuCarousel({ slide: { index, previous, direction }, move }) {
   const sourceFor = ({ menuImage }) => unavailable.includes(menuImage) ? null : menuImage;
   const source = sourceFor(vendor);
   const dialog = useRef(null);
+  const [enlarged, setEnlarged] = useState(false);
   const previousOverflow = useRef(null);
 
   function markUnavailable(image) {
@@ -31,6 +39,7 @@ function MenuCarousel({ slide: { index, previous, direction }, move }) {
   useEffect(() => unlockPage, []);
 
   function enlargeMenu() {
+    setEnlarged(true);
     dialog.current.showModal();
     previousOverflow.current = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
@@ -72,13 +81,15 @@ function MenuCarousel({ slide: { index, previous, direction }, move }) {
         ref={dialog}
         className="vendors-menu__dialog"
         aria-label={`Enlarged menu for ${vendor.name}`}
-        onClose={unlockPage}
+        onClose={() => { setEnlarged(false); unlockPage(); }}
         onClick={event => {
           if (event.target === event.currentTarget) dialog.current.close();
         }}
       >
         <button type="button" aria-label="Close menu" onClick={() => dialog.current.close()} autoFocus>×</button>
-        {source && <img src={source} alt={vendor.alt} loading="lazy" />}
+        {enlarged && source && (
+          <MenuPoster vendor={vendor} source={source} onError={markUnavailable} enlarged />
+        )}
       </dialog>
     </div>
   );
